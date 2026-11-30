@@ -444,7 +444,7 @@ function cardHTML(p){
   const ml = selSize(p), tone = p.tipo === 'Árabe' ? 'a' : 'd';
   const out = allOut(p);
   const opts = SIZES.filter(s => p.precios[s] != null).map(s =>
-    '<label><input type="radio" name="sz-' + p.id + '" value="' + s + '"' + (s === ml ? ' checked' : '') + (isOut(p, s) ? ' disabled' : '') + '>'
+    '<label><input type="radio" name="sz-' + p.id + '" value="' + s + '"' + (String(s) === String(state.sel[p.id]) ? ' checked' : '') + (isOut(p, s) ? ' disabled' : '') + '>'
     + '<span class="opt"><span class="ml">' + s + ' ml</span><span class="pr">' + money(p.precios[s]) + '</span></span></label>'
   ).join('');
   return '<article class="card' + (out ? ' out' : '') + '" data-id="' + p.id + '">'
@@ -505,7 +505,7 @@ function renderChips(){
 }
 function updateCard(card){
   const p = BY_ID[card.dataset.id];
-  const ml = +card.querySelector('input[type=radio]:checked').value;
+  const ck = card.querySelector('input[type=radio]:checked'); if(!ck) return; const ml = +ck.value;
   state.sel[p.id] = ml;
   card.querySelector('[data-vial]').innerHTML = mediaHTML(p, ml);
   const ap = card.querySelector('[data-add-p]'); if(ap) ap.textContent = money(p.precios[ml]);
@@ -901,7 +901,8 @@ if($('#grid')){
   $('#grid').addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if(!b) return;
     const card = b.closest('.card');
-    add(card.dataset.id, selSize(BY_ID[card.dataset.id]), b);
+    const id = card.dataset.id, nOpt = card.querySelectorAll('.sizes input:not(:disabled)').length; if(state.sel[id] == null && nOpt > 1){ const f = card.querySelector('.sizes'); if(f){ f.classList.remove('need'); void f.offsetWidth; f.classList.add('need'); if(!f.querySelector('.need-msg')) f.insertAdjacentHTML('beforeend', '<span class="need-msg">Elige 5 ml o 10 ml</span>'); setTimeout(() => f.classList.remove('need'), 2200); } return; }
+    add(id, selSize(BY_ID[id]), b);
   });
   $('#grid').addEventListener('error', e => {
     if(e.target.tagName !== 'IMG') return;
@@ -1022,3 +1023,6 @@ if($('#grid')){
 
 /* Tawk.to: solo para ver en vivo quien entra a la pagina (el chat queda oculto; se usa el boton Escribenos) */
 ;(function(){if(window.__tawkOn)return;window.__tawkOn=1;var T=window.Tawk_API=window.Tawk_API||{};function h(){try{T.hideWidget()}catch(e){}}T.onBeforeLoad=h;T.onLoad=h;T.onChatMaximized=h;T.onChatStarted=h;window.Tawk_LoadStart=new Date();var s=document.createElement('script');s.async=true;s.src='https://embed.tawk.to/6b0a6418f586bb3cfe747c3a/1k8g9e04g';s.charset='UTF-8';s.setAttribute('crossorigin','*');document.head.appendChild(s);})();
+
+/* Tamanos: solo se iluminan al elegirlos */
+;(function(){var st=document.createElement('style');st.textContent='.sizes{position:relative}.sizes.need .opt{border-color:#e0a33a!important;box-shadow:0 0 0 1px #e0a33a,0 0 18px rgba(224,163,58,.45)!important;animation:szShake .4s ease 2}.sizes .need-msg{display:none;position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);white-space:nowrap;padding:5px 10px;border-radius:999px;font:600 12px/1.2 Jost,system-ui,sans-serif;color:#1a1206;background:linear-gradient(135deg,#fbe7a6,#d79a2c);box-shadow:0 6px 16px rgba(0,0,0,.4);z-index:3}.sizes.need .need-msg{display:block}@keyframes szShake{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}';document.head.appendChild(st);})();
