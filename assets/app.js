@@ -458,7 +458,7 @@ function cardHTML(p){
     + '</div>'
     + '<fieldset class="sizes" style="--n:' + Math.max(1, SIZES.filter(s => p.precios[s] != null).length) + '"><legend class="sr">Tamaño de ' + esc(p.marca + ' ' + p.modelo) + '</legend>' + opts + '</fieldset>'
     + (out ? '<button class="add" type="button" disabled><span>Agotado</span></button>'
-           : '<button class="add" type="button" data-add><span data-add-t>Agregar al pedido</span><span class="pr" data-add-p>' + money(p.precios[ml]) + '</span></button>')
+           : '<button class="add" type="button" data-add><span data-add-t>Agregar al pedido</span><span class="pr" data-add-p>' + (state.sel[p.id] != null ? money(p.precios[ml]) : '') + '</span></button>')
     + avisoHTML(p)
     + frascoHTML(p)
     + '</article>';
