@@ -1033,3 +1033,28 @@ if($('#grid')){
 /* Animacion: el perfume vuela a la canasta al agregarlo */
 ;(function(){var st=document.createElement('style');st.textContent='.fly{position:fixed;z-index:200;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:#2a2113 center/cover no-repeat;box-shadow:0 0 0 2px #f1cf7a,0 0 18px rgba(240,195,90,.7);pointer-events:none}.cartbtn.bump{animation:cbump .6s ease}@keyframes cbump{0%{transform:scale(1)}30%{transform:scale(1.28) rotate(-10deg)}60%{transform:scale(.94) rotate(6deg)}100%{transform:none}}@media(prefers-reduced-motion:reduce){.fly{display:none}.cartbtn.bump{animation:none}}';document.head.appendChild(st);document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-add]');if(!b||b.disabled)return;var card=b.closest('.card');if(!card)return;var id=card.dataset.id,n=card.querySelectorAll('.sizes input:not(:disabled)').length;try{if(state.sel[id]==null&&n>1)return;}catch(x){}var cart=document.getElementById('open-cart');if(!cart)return;var img=card.querySelector('[data-vial] img');var s=(img||b).getBoundingClientRect(),t=cart.getBoundingClientRect();var sx=s.left+s.width/2,sy=s.top+s.height/2,tx=t.left+t.width/2,ty=t.top+t.height/2;var f=document.createElement('div');f.className='fly';if(img)f.style.backgroundImage='url("'+img.src+'")';f.style.left=sx+'px';f.style.top=sy+'px';document.body.appendChild(f);var dx=tx-sx,dy=ty-sy;if(!f.animate){f.remove();return;}var a=f.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:'translate('+dx*0.45+'px,'+(dy*0.45-90)+'px) scale(.8)',opacity:1,offset:.45},{transform:'translate('+dx+'px,'+dy+'px) scale(.18)',opacity:.6}],{duration:750,easing:'cubic-bezier(.45,0,.3,1)'});a.onfinish=function(){f.remove();cart.classList.remove('bump');void cart.offsetWidth;cart.classList.add('bump');setTimeout(function(){cart.classList.remove('bump')},650);};});})();
 
+
+
+/* ===== ELIXIR app instalable ===== */
+(function(){
+  if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}
+  var standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone;
+  if(standalone)return;
+  var no=false;try{no=sessionStorage.getItem('elxInstallNo')==='1'}catch(e){}
+  if(no)return;
+  var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua)&&!/crios|fxios|edgios/i.test(ua);
+  var deferred=null,shown=false;
+  function show(msg,btnTxt){
+    if(shown)return;shown=true;
+    var b=document.createElement('div');
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#0c0a07;border:1.5px solid #d79a2c;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#f4eee2;font:600 14px/1.35 Montserrat,system-ui,sans-serif;max-width:520px;margin:0 auto';
+    b.innerHTML='<img src="/img/app/icon-192.png" alt="" style="width:42px;height:42px;border-radius:10px;flex:none"><div style="flex:1">'+msg+'</div>'+(btnTxt?'<button type="button" data-i style="flex:none;border:0;border-radius:999px;padding:10px 16px;font:800 13px Montserrat,system-ui,sans-serif;background:linear-gradient(135deg,#f6dc8e,#d79a2c);color:#1a1206;cursor:pointer">'+btnTxt+'</button>':'')+'<button type="button" data-x aria-label="Cerrar" style="flex:none;border:0;background:none;color:#bfae8a;font-size:22px;cursor:pointer;padding:0 2px">×</button>';
+    document.body.appendChild(b);
+    b.querySelector('[data-x]').onclick=function(){b.remove();try{sessionStorage.setItem('elxInstallNo','1')}catch(e){}};
+    var i=b.querySelector('[data-i]');
+    if(i)i.onclick=function(){if(!deferred)return;deferred.prompt();deferred.userChoice.then(function(){b.remove();deferred=null;});};
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;setTimeout(function(){show('Instala la app de <b>ELIXIR</b> en tu celular','Instalar')},2500);});
+  window.addEventListener('appinstalled',function(){deferred=null;});
+  if(ios){setTimeout(function(){show('Instala la app de <b>ELIXIR</b>: toca <b>Compartir</b> y luego <b>Agregar a inicio</b>',null)},4000);}
+})();
