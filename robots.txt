@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://elixirpty.github.io/sitemap.xml
+Sitemap: https://elixirdecantspty.com/sitemap.xml
