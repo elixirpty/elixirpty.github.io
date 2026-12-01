@@ -1047,7 +1047,7 @@ if($('#grid')){
   function show(msg,btnTxt){
     if(shown)return;shown=true;
     var b=document.createElement('div');
-    b.style.cssText='position:fixed;left:12px;right:12px;bottom:14px;z-index:99999;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#0c0a07;border:1.5px solid #d79a2c;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#f4eee2;font:600 14px/1.35 Montserrat,system-ui,sans-serif;max-width:520px;margin:0 auto';
+    b.style.cssText='position:fixed;left:12px;right:12px;bottom:86px;z-index:99999;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#0c0a07;border:1.5px solid #d79a2c;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#f4eee2;font:600 14px/1.35 Montserrat,system-ui,sans-serif;max-width:520px;margin:0 auto';
     b.innerHTML='<img src="/img/app/icon-192.png" alt="" style="width:42px;height:42px;border-radius:10px;flex:none"><div style="flex:1">'+msg+'</div>'+(btnTxt?'<button type="button" data-i style="flex:none;border:0;border-radius:999px;padding:10px 16px;font:800 13px Montserrat,system-ui,sans-serif;background:linear-gradient(135deg,#f6dc8e,#d79a2c);color:#1a1206;cursor:pointer">'+btnTxt+'</button>':'')+'<button type="button" data-x aria-label="Cerrar" style="flex:none;border:0;background:none;color:#bfae8a;font-size:22px;cursor:pointer;padding:0 2px">×</button>';
     document.body.appendChild(b);
     b.querySelector('[data-x]').onclick=function(){b.remove();try{sessionStorage.setItem('elxInstallNo','1')}catch(e){}};
