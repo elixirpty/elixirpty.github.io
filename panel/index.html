@@ -4167,6 +4167,52 @@ const porOrden = (a, b) => (ordenV(a) - ordenV(b)) || (a.id < b.id ? -1 : 1);
 const enWebP = p => p.publicar && p.estado !== 'INACTIVO';
 const listaWeb = () => S.perfumes.filter(enWebP).sort(porOrden);
 const listaMes = () => listaWeb().filter(p => p.mes === true);
+/* ================= Publicar el catálogo (lo usa Claude con "actualiza el catálogo") =================
+   Arma el texto exacto de data/catalogo.js con los datos de este panel. No cambia nada: solo lee. */
+window.elxCatalogo = async function () {
+  D = derive();
+  const c = C(), ahora = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  const A = o => JSON.stringify(o).replace(/[\u007f-￿]/g, ch => '\\u' + ch.charCodeAt(0).toString(16).padStart(4, '0'));
+  const avisos = [];
+  let publicado = '';
+  try { publicado = await (await fetch('/data/catalogo.js', { cache:'no-store' })).text(); } catch (e) {}
+  const yaFoto = new Set((publicado.match(/"foto":"[^"]+"/g) || []).map(x => x.slice(8, -1)));
+  const lista = S.perfumes.filter(p => p.publicar === true && p.estado === 'ACTIVO' && [5, 10].some(k => num((p.precios || {})[k]) > 0)).sort(porOrden);
+  let nMes = 0; const nuevas = [], lineas = [];
+  lista.forEach(p => {
+    const pr = {}; [5, 10].forEach(k => { const v = num((p.precios || {})[k]); if (v > 0) pr[k] = v; });
+    const o = { id:p.id, sku:p.sku, marca:p.marca, modelo:p.modelo, conc:p.conc, genero:p.genero, tipo:p.tipo, ml:num(p.ml) || 100, precios:pr };
+    if (p.etiqueta === 'Nuevo' || p.etiqueta === 'Más vendido') o.etq = p.etiqueta;
+    if (p.inmediata === true) o.inm = 1;
+    if (p.mes === true && nMes < 3) { o.mes = 1; nMes++; }
+    const ag = agotadoKeys(p); if (ag.length) o.agota = ag;
+    const fu = String(p.fotoUrl || '');
+    if (/^\/?fotos\//.test(fu)) o.foto = fu.replace(/^\//, '');
+    else if (/^data:image\//.test(fu) && p.fotoId) {
+      const ext = /^data:image\/png/.test(fu) ? 'png' : /^data:image\/webp/.test(fu) ? 'webp' : 'jpg';
+      o.foto = 'fotos/' + p.id + '-' + String(p.fotoId).replace(/[^A-Za-z0-9]/g, '').slice(0, 8) + '.' + ext;
+      if (!yaFoto.has(o.foto)) nuevas.push({ archivo:o.foto, bytes:Math.round(fu.length * 0.75), perfume:p.marca + ' ' + p.modelo });
+    } else if (fu && !BASE_FOTOS[p.id]) avisos.push('Foto sin publicar (formato no reconocido): ' + p.marca + ' ' + p.modelo);
+    lineas.push(A(o));
+  });
+  const cab = ['window.ELIXIR_CATALOGO = {', '"actualizado": ' + A(ahora) + ',', '"whatsapp": ' + A(String(c.whatsapp)) + ',', '"itbms": ' + A(num(c.itbms)) + ',', '"preciosProvisionales": false,'];
+  const redes = {}; Object.keys(c.redes || {}).sort().forEach(k => { if (['instagram', 'tiktok', 'threads', 'link'].includes(k) && String(c.redes[k] || '').trim()) redes[k] = c.redes[k]; });
+  cab.push('"redes": ' + A(redes) + ',');
+  cab.push('"resenas": ' + A((Array.isArray(c.resenas) ? c.resenas : []).filter(r => r && String(r.t || '').trim()).slice(0, 6).map(r => ({ n:r.n || '', e:Math.max(1, Math.min(5, num(r.e) || 5)), t:r.t }))) + ',');
+  if (Array.isArray(S.cfg && S.cfg.zonas)) {
+    const zonas = S.cfg.zonas.filter(z => z && String(z.nombre || '').trim() && num(z.tarifa) >= 0 && (z.sectores || []).length).map(z => ({ id:z.id, nombre:z.nombre, tarifa:num(z.tarifa), sectores:z.sectores }));
+    cab.push('"envio": ' + A({ zonas }) + ',');
+  }
+  const pk = (c.packs || []).find(k => k.activo !== false && (k.niveles || []).some(n => num(n.min) > 0 && num(n.muestras) > 0));
+  const packs = pk ? [{ id:'combo', cat:null, nombre:pk.nombre || 'Promo Elixir Packs', niveles:pk.niveles.filter(n => num(n.min) > 0 && num(n.muestras) > 0).map(n => ({ min:num(n.min), muestras:num(n.muestras) })).sort((a, b) => a.min - b.min) }] : [];
+  const texto = cab.join('\n') + '\n"perfumes": [\n' + lineas.join(',\n') + '\n],\n"packs": ' + (packs.length ? '[ ' + packs.map(A).join(',\n') + ' ]' : '[]') + '\n};\n';
+  return { texto, actualizado:ahora, perfumes:lista.length, fotosNuevas:nuevas, avisos, catalogoVersion:num(c.catalogoVersion), firma:dispSig() };
+};
+// Una foto nueva, en trozos de base64 (para pasarla a la página sin abrir GitHub a mano)
+window.elxFotoTrozo = (id, i, n) => {
+  const p = S.perfumes.find(x => x.id === id); const fu = String((p && p.fotoUrl) || ''); const b = fu.split(',')[1] || '';
+  return { total:Math.ceil(b.length / n), trozo:b.slice(i * n, (i + 1) * n) };
+};
 let ORD_BUSY = false;
 
 function ordenFila(p, i, n, g) {
