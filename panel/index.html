@@ -4213,6 +4213,8 @@ window.elxFotoTrozo = (id, i, n) => {
   const p = S.perfumes.find(x => x.id === id); const fu = String((p && p.fotoUrl) || ''); const b = fu.split(',')[1] || '';
   return { total:Math.ceil(b.length / n), trozo:b.slice(i * n, (i + 1) * n) };
 };
+// Marca el catálogo como publicado (la pastilla "Página" vuelve a decir "al día"). Usa la versión que leyó elxCatalogo().
+window.elxPublicado = (version, actualizado, firma) => saveCfg({ publicadoVersion:num(version), ultimaSync:String(actualizado || ''), dispPublicada:String(firma || '') });
 let ORD_BUSY = false;
 
 function ordenFila(p, i, n, g) {
