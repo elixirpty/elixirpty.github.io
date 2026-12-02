@@ -1,0 +1,17 @@
+{
+  "name": "ELIXIR Control",
+  "short_name": "ELIXIR Control",
+  "description": "Control del negocio ELIXIR Decants & Parfums",
+  "id": "/panel/",
+  "start_url": "/panel/",
+  "scope": "/panel/",
+  "display": "standalone",
+  "background_color": "#090807",
+  "theme_color": "#090807",
+  "lang": "es",
+  "icons": [
+    {"src": "/img/app/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/img/app/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/img/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
