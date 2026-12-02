@@ -493,14 +493,16 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 let fs;
-try { fs = initializeFirestore(app, { ignoreUndefinedProperties:true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
-catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties:true }); }
+try { fs = initializeFirestore(app, { ignoreUndefinedProperties:true, experimentalAutoDetectLongPolling:true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties:true, experimentalAutoDetectLongPolling:true }); }
 
 const mapErr = e => { const c = (e && e.code) || ''; const er = new Error((e && e.message) || 'error'); er.code = /permission/.test(c) ? 'revoked' : /resource-exhausted/.test(c) ? 'quota_exceeded' : /invalid-argument/.test(c) ? 'invalid_argument' : 'unavailable'; return er; };
 const wrap = p => p.catch(e => { throw mapErr(e); });
 const snapDoc = s => ({ exists: s.exists(), data: () => s.data() });
 
 const DB = {
+  // renueva el permiso de sesión antes de reintentar (el arranque en frío a veces llega con el permiso vencido)
+  refreshAuth: () => auth.currentUser ? auth.currentUser.getIdToken(true).catch(() => {}) : Promise.resolve(),
   doc(path) {
     const ref = doc(fs, path);
     return {
@@ -926,22 +928,51 @@ let rafId = 0;
 function scheduleRender() { if (rafId) return; rafId = requestAnimationFrame(() => { rafId = 0; render(); }); }
 function allLoaded() { return S.loaded.cfg && S.loaded.acc && COLS.every(c => S.loaded[c]); }
 
+// Cada conexión a los datos se reintenta sola: un error pasajero al arrancar ya no deja la pantalla de "Sin acceso".
+let stopSub = null;
 function subscribe() {
-  let timer = setTimeout(() => { if (!allLoaded()) { S.slow = true; scheduleRender(); } }, 10000);
-  const onErr = e => { S.fail = (e && e.code) || 'unavailable'; scheduleRender(); };
-  COLS.forEach(c => DB.collection(c).onSnapshot(snap => {
+  if (stopSub) stopSub();
+  let dead = false; const stops = [], timers = [], failed = {};
+  const setFail = () => { S.fail = Object.values(failed)[0] || ''; };
+  const slowT = setTimeout(() => { if (!allLoaded()) { S.slow = true; scheduleRender(); } }, 10000);
+  // si a los 25 s sigue sin cargar nada, se recarga una sola vez (lo mismo que hacía ella a mano)
+  const reloadT = setTimeout(() => {
+    if (dead || allLoaded()) return;
+    try { const t = Number(sessionStorage.getItem('elx_rl') || 0); if (Date.now() - t < 120000) return; sessionStorage.setItem('elx_rl', String(Date.now())); } catch (e) { return; }
+    location.reload();
+  }, 25000);
+  const listen = (key, open) => {
+    let tries = 0, k = stops.length; stops.push(null);
+    const go = () => {
+      if (dead) return;
+      stops[k] = open(() => { tries = 0; if (failed[key]) { delete failed[key]; setFail(); } }, async e => {
+        // un listener con error se cierra solo: hay que abrirlo otra vez
+        const code = (e && e.code) || 'unavailable';
+        if (code === 'quota_exceeded' || code === 'invalid_argument') { failed[key] = code; setFail(); scheduleRender(); return; }
+        tries++;
+        if (tries > 5) { failed[key] = code; setFail(); scheduleRender(); return; }
+        if (!allLoaded()) { S.slow = true; scheduleRender(); }
+        try { if (DB && DB.refreshAuth) await DB.refreshAuth(); } catch (x) {}
+        timers.push(setTimeout(go, Math.min(1000 * Math.pow(2, tries - 1), 10000)));
+      });
+    };
+    go();
+  };
+  COLS.forEach(c => listen(c, (ok, err) => DB.collection(c).onSnapshot(snap => {
     S[c] = snap.docs.map(d => Object.assign({}, d.data(), { id:d.id }));
-    S.loaded[c] = true; scheduleRender();
-  }, onErr));
-  DB.doc('config/acceso').onSnapshot(s => {
-    S.acc = s.exists ? s.data() : null; S.loaded.acc = true; scheduleRender();
-  }, onErr);
-  DB.doc('config/main').onSnapshot(s => {
+    S.loaded[c] = true; ok(); scheduleRender();
+  }, err)));
+  listen('config/acceso', (ok, err) => DB.doc('config/acceso').onSnapshot(s => {
+    S.acc = s.exists ? s.data() : null; S.loaded.acc = true; ok(); scheduleRender();
+  }, err));
+  listen('config/main', (ok, err) => DB.doc('config/main').onSnapshot(s => {
     S.cfgExists = !!s.exists; S.cfg = s.exists ? s.data() : {};
-    S.loaded.cfg = true; scheduleRender();
-  }, onErr);
-  return () => clearTimeout(timer);
+    S.loaded.cfg = true; ok(); scheduleRender();
+  }, err));
+  stopSub = () => { dead = true; clearTimeout(slowT); clearTimeout(reloadT); timers.forEach(clearTimeout); stops.forEach(f => { try { f && f(); } catch (e) {} }); stopSub = null; };
+  return stopSub;
 }
+function reintentarDatos() { S.fail = ''; S.slow = false; S.loaded = {}; if (DB && DB.refreshAuth) DB.refreshAuth(); subscribe(); render(); }
 /* ================= Pantallas ================= */
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
 const MAS = ['mas', 'clientes', 'reportes', 'proveedores', 'insumos', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
@@ -956,9 +987,10 @@ function render() {
   const view = $('#view');
   if (S.boot) { view.innerHTML = '<div class="loading"><b>Cargando tu negocio</b>Un momento.</div>'; renderTabs(); return; }
   if (!DB) { view.innerHTML = '<div class="loading"><b>Abre el panel desde Claude</b>Este panel guarda tus datos en tu cuenta de Claude. Ábrelo desde claude.ai con tu sesión iniciada.</div>'; renderTabs(); return; }
-  if (S.fail === 'revoked') { view.innerHTML = '<div class="loading"><b>Sin acceso a los datos</b>Cierra y vuelve a abrir el panel.</div>'; return; }
+  const btnRe = '<div style="margin-top:14px"><button class="btn" type="button" data-act="reintentar">Reintentar</button></div>';
+  if (S.fail === 'revoked' && !allLoaded()) { view.innerHTML = '<div class="loading"><b>Sin acceso a los datos</b>No se pudo confirmar tu sesión. Toca Reintentar; si sigue igual, cierra y vuelve a abrir el panel.' + btnRe + '</div>'; return; }
   if (!allLoaded()) {
-    view.innerHTML = '<div class="loading"><b>Cargando tu negocio</b>' + (S.slow || S.fail ? 'No se pudo conectar todavía. Revisa tu conexión; los datos pueden no estar al día.' : 'Un momento.') + '</div>';
+    view.innerHTML = '<div class="loading"><b>Cargando tu negocio</b>' + (S.slow || S.fail ? 'Todavía conectando… Se reintenta solo. Si tarda, toca Reintentar.' + btnRe : 'Un momento.') + '</div>';
     renderTabs(); return;
   }
   if (accVista()) return;
@@ -4744,7 +4776,7 @@ const ACT = {
   exportCsv: el => exportCsv(el.dataset.k),
   openGasto: el => openGasto(el.dataset.id), newGasto: () => openGasto(null), saveGasto,
   delGasto: async el => { closeSheet(); await removeDoc('gastos', el.dataset.id); toast('Gasto eliminado'); },
-  openSync,
+  openSync, reintentar: reintentarDatos,
   copySync: async () => { try { await navigator.clipboard.writeText('actualiza el catálogo'); toast('Copiado. Pégalo en el chat con Claude.'); } catch (e) { toast('Escribe en el chat: actualiza el catálogo'); } }
 };
 
