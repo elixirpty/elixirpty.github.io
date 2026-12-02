@@ -572,6 +572,14 @@ $('fb-r').addEventListener('click', async () => {
   const u = $('fb-u').value.trim(); if (!u) return msg('Escribe tu correo arriba y vuelve a tocar.');
   try { await sendPasswordResetEmail(auth, u); msg('Te enviamos un correo para cambiar la contraseña.'); } catch (er) { msg('No se pudo enviar el correo.'); }
 });
+
+// Importación única de datos del panel anterior (la usa Claude una sola vez)
+window.elxImport = async data => {
+  if (!auth.currentUser) throw new Error('sin sesión');
+  let n = 0;
+  for (const [col, docs] of Object.entries(data)) for (const [id, d] of Object.entries(docs)) { await setDoc(doc(fs, col + '/' + id), d); n++; }
+  return n;
+};
 window.elxSalir = () => signOut(auth).then(() => location.reload());
 
 let entregado = false;
