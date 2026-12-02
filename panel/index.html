@@ -4177,7 +4177,8 @@ window.elxCatalogo = async function () {
   let publicado = '';
   try { publicado = await (await fetch('/data/catalogo.js', { cache:'no-store' })).text(); } catch (e) {}
   const yaFoto = new Set((publicado.match(/"foto":"[^"]+"/g) || []).map(x => x.slice(8, -1)));
-  const lista = S.perfumes.filter(p => p.publicar === true && p.estado === 'ACTIVO' && [5, 10].some(k => num((p.precios || {})[k]) > 0)).sort(porOrden);
+  const lista = S.perfumes.filter(p => p.publicar === true && p.estado === 'ACTIVO' && [5, 10].some(k => num((p.precios || {})[k]) > 0))
+    .sort((a, b) => String(a.marca).localeCompare(String(b.marca), 'es', { sensitivity:'base' }) || String(a.modelo).localeCompare(String(b.modelo), 'es', { sensitivity:'base' }) || (a.id < b.id ? -1 : 1));   // orden alfabético: marca y luego modelo
   let nMes = 0; const nuevas = [], lineas = [];
   lista.forEach(p => {
     const pr = {}; [5, 10].forEach(k => { const v = num((p.precios || {})[k]); if (v > 0) pr[k] = v; });
