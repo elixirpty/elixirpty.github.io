@@ -905,15 +905,14 @@ function comboCard(c, idx, ml){
   const nGift = r.reg.reduce((t, g) => t + g.n, 0);
   const mid = 1;
   const ids = r.ps.map(x => x.p.id), nt = !!(window.ELX_NT && ELX_NT.pack && ids.every(id => ELX_NT.has(id)));
-  const NSC = nt ? ELX_NT.sc : [1, 1, 1];
   return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
     + '<div class="cb-stage"' + (nt ? ' role="button" tabindex="0" aria-expanded="false" aria-label="Ver las notas de los 3 perfumes del ' + esc(c.nombre) + '"' : '') + '>'
     + '<span class="cb-fx" aria-hidden="true"></span>'
     + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + '<br>de regalo</span></span>' : '')
     + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
     + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
-    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + (nt ? ';--sc:' + NSC[i] + ';--cs:' + (Math.round(100 / NSC[i]) / 100) + ';--cmt:' + Math.round(44 / NSC[i]) + 'px' : '') + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
-    + (nt ? '<span class="cb-scrim" aria-hidden="true"></span>' + ELX_NT.pack(ids, CB_ESC)  : '')
+    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
+    + (nt ? '<span class="cb-scrim" aria-hidden="true"></span>' + ELX_NT.pack(ids)  : '')
     + '</div>'
     + '<div class="cb-body"><div><div class="cb-kick">Promo Elixir Pack</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
@@ -929,15 +928,21 @@ if($('#combos')){
     lista.forEach(x => { pick[x.c.id] = x.ml; });
     box.innerHTML = lista.map(x => comboCard(x.c, x.i, x.ml)).join('');
     box.hidden = false;
+    const ph = $('#promo-home'); if(ph){ ph.hidden = false; const mes = $('#mes'); if(mes) mes.hidden = true; }   /* en el Inicio la promo reemplaza a Perfumes del mes */
     ['cb-lead', 'cb-sep', 'cb-lead2'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
     const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
     /* notas de los 3 perfumes: cursor (computador) o toque (celular) sobre la imagen del pack.
-       Los frascos se acercan (sin tocar el diseño en reposo: se mide dónde está cada uno y se desplaza hasta su lugar) y salen las imágenes de las notas */
+       Los frascos no se mueven: solo salen, por detrás de cada uno, las imágenes de sus notas (se ubican con la medida real de cada frasco) */
     const stOf = el => (el && el.closest) ? el.closest('.cb-stage[role="button"]') : null;
     const setNt = (art, on, tap) => {
       if(on && !art.classList.contains('nt-on')){
-        const bots = art.querySelector('.cb-bots'), X = (window.ELX_NT && ELX_NT.x) || [20, 50, 80];
-        if(bots) art.querySelectorAll('.cb-bot').forEach((b, i) => b.style.setProperty('--dx', (X[i] / 100 * bots.offsetWidth - (b.offsetLeft + b.offsetWidth / 2)).toFixed(1) + 'px'));
+        const bots = art.querySelectorAll('.cb-bot'), sw = art.querySelector('.cb-stage').clientWidth;
+        art.querySelectorAll('.cb-ni').forEach(im => {
+          const b = bots[+im.dataset.i]; if(!b) return;
+          const w = im.offsetWidth, tk = +im.dataset.t * (w / +im.dataset.w);
+          const x = im.classList.contains('l') ? b.offsetLeft + tk - w : b.offsetLeft + b.offsetWidth - tk;
+          im.style.left = Math.max(3, Math.min(sw - w - 3, x)).toFixed(1) + 'px';
+        });
       }
       const st = art.querySelector('.cb-stage[role="button"]'); if(st) st.setAttribute('aria-expanded', on ? 'true' : 'false');
       art.classList.toggle('nt-on', on); art.classList.toggle('nt-tp', on && !!tap);

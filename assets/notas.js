@@ -93,29 +93,25 @@
     if(st && !st.closest('.card.nt-wide')) setOpen(st, false, false);
   });
 
-  /* Tarjeta de pack: al pasar el cursor (o tocar la imagen) los 3 frascos se acercan y a cada lado salen, pegadas al frasco,
-     las imágenes de sus ingredientes: el de la izquierda solo por su izquierda, el del centro por ambos lados y el de la derecha solo por su derecha.
-     Todo se mide en unidades de --bx (alto de la caja del escenario; 204 es la medida de diseño), así que escala con la tarjeta. */
-  var REF = 204, X1 = [20, 50, 80], SC1 = [0.66, 0.84, 0.66], TUCK = 12, NOTCH = 'PF-003';
-  var BA = { 'PF-001':0.467, 'PF-004':0.552, 'PF-003':0.712, 'PF-008':0.407, 'PF-011':0.495, 'PF-002':0.6 };   /* ancho / alto del frasco (img/promo) */
+  /* Tarjeta de pack: al pasar el cursor (o tocar la imagen) salen, por detrás de cada frasco, las imágenes de sus ingredientes. Los frascos no se mueven ni cambian de tamaño.
+     El de la izquierda solo por su izquierda, el del centro por ambos lados (un poco más arriba, para asomar entre los frascos) y el de la derecha solo por su derecha.
+     Tamaños en unidades de --bx (alto de la caja del escenario; 204 es la medida de diseño). La posición horizontal la fija app.js al abrir, con la medida real de cada frasco. */
+  var REF = 204, TUCK = 14, NOTCH = 'PF-003';
   var AR = { 'PF-001':[0.54, 0.58], 'PF-004':[0.47, 0.45], 'PF-003':[0.53, 0.38], 'PF-008':[0.61, 0.6], 'PF-011':[0.9, 0.69], 'PF-002':[0.49, 0.58] };   /* ancho / alto de la imagen izq y der */
   function r4(v){ return Math.round(v * 10000) / 10000; }
-  function pack(ids, F){
+  function pack(ids){
     var out = '';
-    function mk(i, k, side, d){
-      var id = ids[i], n = N[id]; if(!n || !BA[id] || !AR[id]) return;
+    function mk(i, k, side, d, lift){
+      var id = ids[i], n = N[id]; if(!n || !AR[id]) return;
       var ar = AR[id][k], h = Math.min(112, Math.sqrt(6000 / ar)), w = h * ar;
       if(w > 70){ w = 70; h = w / ar; }
       h = Math.round(h); w = Math.round(w);
-      var notch = (id === NOTCH && side === 'L') ? Math.round(w * 0.42) : 0;   /* Eros: la imagen izq tiene un hueco transparente de ese ancho en el lado del frasco */
-      var bw = REF * F[id] * (i === 1 ? 1.1 : 1) * SC1[i] * BA[id];
-      var off = side === 'L' ? (-bw / 2 + (notch || TUCK) - w) : (bw / 2 - (notch || TUCK));
-      var W = 'calc(var(--bx) * ' + r4(w / REF) + ')';
-      out += '<img class="cb-ni ' + (side === 'L' ? 'l' : 'r') + '" src="' + esc(k === 0 ? n.l : n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" style="left:max(3px,min(calc(100% - ' + W + ' - 3px),calc(' + X1[i] + '% + var(--bx) * ' + r4(off / REF) + ')));bottom:calc(var(--fl) + 2px);width:' + W + ';height:calc(var(--bx) * ' + r4(h / REF) + ');--d:' + d + 's">';
+      var tuck = (id === NOTCH && side === 'L') ? Math.round(w * 0.42) : TUCK;   /* Eros: la imagen izq tiene un hueco transparente de ese ancho en el lado del frasco */
+      out += '<img class="cb-ni ' + (side === 'L' ? 'l' : 'r') + '" src="' + esc(k === 0 ? n.l : n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" data-i="' + i + '" data-w="' + w + '" data-t="' + tuck + '" style="bottom:calc(var(--fl) + var(--bx) * ' + r4(lift / REF) + ');width:calc(var(--bx) * ' + r4(w / REF) + ');height:calc(var(--bx) * ' + r4(h / REF) + ');--d:' + d + 's">';
     }
-    mk(0, 0, 'L', 0); mk(1, 0, 'L', 0.08); mk(1, 1, 'R', 0.16); mk(2, 1, 'R', 0.24);
+    mk(0, 0, 'L', 0, 2); mk(1, 0, 'L', 0.08, 40); mk(1, 1, 'R', 0.16, 40); mk(2, 1, 'R', 0.24, 2);
     return out;
   }
 
-  window.ELX_NT = { has: has, stage: stage, pack: pack, sc: SC1, x: X1 };
+  window.ELX_NT = { has: has, stage: stage, pack: pack };
 })();
