@@ -105,11 +105,12 @@
       var id = ids[i], n = N[id]; if(!n || !AR[id]) return;
       var ar = AR[id][k], h = Math.min(112, Math.sqrt(6000 / ar)), w = h * ar;
       if(w > 70){ w = 70; h = w / ar; }
-      h = Math.round(h); w = Math.round(w);
+      h = Math.round(h * 1.3); w = Math.round(w * 1.3);
       var tuck = (id === NOTCH && side === 'L') ? Math.round(w * 0.42) : TUCK;   /* Eros: la imagen izq tiene un hueco transparente de ese ancho en el lado del frasco */
       out += '<img class="cb-ni ' + (side === 'L' ? 'l' : 'r') + '" src="' + esc(k === 0 ? n.l : n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" data-i="' + i + '" data-w="' + w + '" data-t="' + tuck + '" style="bottom:calc(var(--fl) + var(--bx) * ' + r4(lift / REF) + ');width:calc(var(--bx) * ' + r4(w / REF) + ');height:calc(var(--bx) * ' + r4(h / REF) + ');--d:' + d + 's">';
     }
-    mk(0, 0, 'L', 0, 2); mk(1, 0, 'L', 0.08, 40); mk(1, 1, 'R', 0.16, 40); mk(2, 1, 'R', 0.24, 2);
+    var cl = (ids[1] === 'PF-011') ? 92 : 40;   /* Le Beau en el centro (Pack Classic) queda entre dos frascos bajos: sus imágenes suben para asomar por encima de ellos */
+    mk(0, 0, 'L', 0, 2); mk(1, 0, 'L', 0.08, cl); mk(1, 1, 'R', 0.16, cl); mk(2, 1, 'R', 0.24, 2);
     return out;
   }
 
