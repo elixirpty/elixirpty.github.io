@@ -875,6 +875,11 @@ const COMBOS = [
 ];
 const CB_ROL = { dia:['Día', 'Día'], noche:['Noche', 'Noche'], esp:['Ocasión especial', 'Especial'] };
 const CB_ESC = { 'PF-001':.84, 'PF-004':.8, 'PF-003':.66, 'PF-008':.86, 'PF-011':.86, 'PF-002':.7 };
+const CB_AU = { 'PF-001':'74,123,208', 'PF-004':'46,127,184', 'PF-003':'34,184,196', 'PF-008':'224,163,58', 'PF-011':'43,179,160', 'PF-002':'212,69,90' };
+const CB_CORTO = { 'PF-001':'Sauvage', 'PF-004':'Acqua di Giò', 'PF-003':'Eros', 'PF-008':'1 Million Black', 'PF-011':'Le Beau', 'PF-002':'Born in Roma' };
+const CB_ROT = [-5, 0, 5];
+const CB_BOX = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="22" width="32" height="21" rx="3" fill="#E0A33A"/><rect x="8" y="22" width="32" height="6" rx="2" fill="#C98A22"/><rect x="5" y="15" width="38" height="9" rx="2.5" fill="#F3E39A"/><rect x="20.5" y="15" width="7" height="28" fill="#FFF6CF"/><path d="M24 15C18 15 12 13 12 8.5 12 5 16.5 4.5 19.5 7.5 21.5 9.5 23 12 24 15z" fill="#FFF6CF"/><path d="M24 15c6 0 12-2 12-6.5C36 5 31.500 4.500 28.500 7.500 26.500 9.500 25 12 24 15z" fill="#FFF6CF"/><circle cx="24" cy="15" r="3" fill="#E0A33A"/></svg>';
+const CB_SP = [[8,70,11,0],[88,92,14,1.1],[22,150,8,2],[78,160,9,.6],[14,218,12,1.6],[90,232,8,2.4]];
 const CB_IC = {
   dia:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
   noche:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
@@ -898,13 +903,14 @@ function comboCard(c, idx, ml){
   };
   const regTx = r.reg.map(g => pl(g.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + g.ml + ' ml').join(' + ');
   const nGift = r.reg.reduce((t, g) => t + g.n, 0);
-  const mid = 1, boxH = 252 - 44 - 54;
+  const mid = 1;
   return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
     + '<div class="cb-stage">'
-    + (nGift ? '<span class="cb-badge">3 + ' + nGift + ' gratis</span>' : '')
-    + '<span class="cb-num">Pack ' + String(idx + 1).padStart(2, '0') + ' · Para él</span>'
-    + '<span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
-    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:' + Math.round(boxH * CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)) + 'px"><span class="cb-cap">' + CB_ROL[x.rol][1] + '</span></div>').join('') + '</div>'
+    + '<span class="cb-fx" aria-hidden="true"></span>'
+    + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + '<br>de regalo</span></span>' : '')
+    + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
+    + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
+    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
     + '</div>'
     + '<div class="cb-body"><div><div class="cb-kick">Promo Elixir Pack</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
