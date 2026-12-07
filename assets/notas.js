@@ -31,7 +31,7 @@
         + names.map(function(t, k){ return '<span class="nt-chip" style="--d:' + (BASE[i] + k * 0.08).toFixed(2) + 's;--tx:' + DIR[i] + 'px">' + esc(t) + '</span>'; }).join('')
         + '</span></span>';
     }
-    return h + '<span class="nt-hint"><span class="pc">Pasa el cursor para ver las notas</span><span class="tap">Toca para ver las notas</span></span></button>';
+    return h + '</button>';
   }
 
   /* ---- abrir / cerrar ---- */
