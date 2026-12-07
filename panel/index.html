@@ -1502,7 +1502,7 @@ function renderMuestras() {
   const d = FORM.d, res = promoPorPack(d.items);
   if (!d._man) d.muestras = autoMuestras(d);
   const act = res.filter(r => r.c > 0);
-  const resumen = act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de ${num(r.pack.ml) === 5 ? 5 : 10} ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
+  const resumen = act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de ${num(r.pack.ml) === 5 ? 5 : 10} ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.n && num(r.pack.desc) > 0 ? ` · rebaja ${money(r.pack.desc)} (anótala en Descuento)` : ''}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
   const slots = d.muestras.map((pid, i) => `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><label class="fld"><span>Muestra ${i + 1} · ${esc(catDe(pid) || 'sin categoría')}</span><select data-f="m-perfume" data-i="${i}">${muestraOpts(pid)}</select></label><button class="btn danger small" type="button" data-act="delMuestra" data-i="${i}" aria-label="Quitar muestra ${i + 1}">${ic('trash')}</button></div>`).join('');
   $('#of-mu').innerHTML = `<div class="note">${resumen}<div style="font-size:12px;color:var(--muted);margin-top:4px">La muestra de 2 ml es sorpresa: la eliges tú, de cualquier categoría.</div></div>${slots}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addMuestra">${ic('plus')}Agregar muestra</button>${d._man ? '<button class="btn ghost small" type="button" data-act="autoMuestras">Volver a automático</button>' : ''}</div>`;
 }
@@ -1565,6 +1565,7 @@ function parseWA(text) {
       if (p) out.items.push({ perfumeId:p.id, ml, qty, precio:r2(tot / Math.max(1, qty)) }); else out.faltan.push(m[1]);
     }
     const g = /^Promo Elixir Packs?(?:\s*-\s*[^:]+)?:\s*(\d+)/i.exec(l); if (g) out.muestras += +g[1];
+    const dr = /^Rebaja Promo[^:]*:\s*-?\s*\$?\s*([\d.,]+)/i.exec(l); if (dr) out.descuento = r2((out.descuento || 0) + num(dr[1]));
   });
   return out;
 }
@@ -1580,6 +1581,7 @@ function pasteFill() {
   if (p.entrega === 'Domicilio') { if (p.envio) d.envio = p.envio; else if (d.sector) envSector(d); }
   if (p.code) { d.code = p.code.replace(/[^A-Za-z0-9._-]/g, ''); d._codeMan = true; }
   d._man = false; d.muestras = [];
+  if (p.descuento) d.descuento = p.descuento;
   const keep = txt;
   $('#sb').innerHTML = orderFormHTML(d, false);
   renderLines(); renderMuestras(); updateTotals();
@@ -1753,7 +1755,7 @@ async function onFoto(file) {
 }
 function openPromos() {
   const cfg = C();
-  FORM = { kind:'promos', packs:cfg.packs.map(k => ({ id:k.id, cat:k.cat, nombre:k.nombre, activo:k.activo !== false, ml:k.ml || '', regalo:k.regalo || '', ids:Array.isArray(k.ids) ? k.ids.slice() : null, niveles:k.niveles.slice().sort((a, b) => a.min - b.min).map(n => Object.assign({}, n)) })) };
+  FORM = { kind:'promos', packs:cfg.packs.map(k => ({ id:k.id, cat:k.cat, nombre:k.nombre, activo:k.activo !== false, ml:k.ml || '', regalo:k.regalo || '', desc:k.desc || '', ids:Array.isArray(k.ids) ? k.ids.slice() : null, niveles:k.niveles.slice().sort((a, b) => a.min - b.min).map(n => Object.assign({}, n)) })) };
   renderPromos();
 }
 function renderPromos() {
@@ -1762,6 +1764,7 @@ function renderPromos() {
     ${P.map((k, j) => `<div class="card stack"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(k.ids ? 'Perfumes seleccionados' : (k.cat || 'Todas las categorías'))}</b><label class="sw"><input type="checkbox" data-f="pk-activo" data-k="${j}"${k.activo ? ' checked' : ''}><span>Activo</span></label></div>
       <label class="fld"><span>Nombre que ve el cliente</span><input data-f="pk-nombre" data-k="${j}" value="${esc(k.nombre)}"></label>
       <div class="tier"><label class="fld"><span>Decants que cuentan</span><select data-f="pk-ml" data-k="${j}"><option value="10"${num(k.ml) !== 5 ? ' selected' : ''}>10 ml</option><option value="5"${num(k.ml) === 5 ? ' selected' : ''}>5 ml</option></select></label><label class="fld"><span>Decant Sorpresa (ml)</span><input data-f="pk-regalo" data-k="${j}" type="number" min="1" step="1" inputmode="numeric" value="${esc(k.regalo || 2)}"></label></div>
+      <label class="fld"><span>Rebaja en el total del pedido ($)</span><input data-f="pk-desc" data-k="${j}" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(k.desc || '')}" placeholder="0.00"></label>
       ${k.niveles.map((x, i) => `<div class="tier"><label class="fld"><span>Decants de ${num(k.ml) === 5 ? 5 : 10} ml</span><input data-f="tier-min" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.min)}"></label><label class="fld"><span>Decants Sorpresa</span><input data-f="tier-mu" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.muestras)}"></label><button class="btn danger small" type="button" data-act="rmTier" data-k="${j}" data-i="${i}" aria-label="Quitar escala">${ic('trash')}</button></div>`).join('')}
       ${k.ids ? `<div style="display:grid;gap:6px"><b style="font-size:13px">Perfumes de la promo (${k.ids.length})</b><div style="display:grid;gap:8px;max-height:280px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px">${activos().map(p => `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-f="pk-id" data-k="${j}" data-pid="${esc(p.id)}"${k.ids.includes(p.id) ? ' checked' : ''}><span>${esc(nombreP(p))}</span></label>`).join('')}</div></div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addTier" data-k="${j}">${ic('plus')}Agregar escala</button>${P.length > 1 ? `<button class="btn ghost small" type="button" data-act="rmPack" data-k="${j}">Quitar pack</button>` : ''}</div></div>`).join('')}
@@ -1782,6 +1785,7 @@ async function savePromos() {
     const pk = { id:k.id, cat:k.cat || '', nombre, activo:!!k.activo, niveles:niv.sort((a, b) => a.min - b.min) };
     if (num(k.ml) === 5 || k.ids || reg !== 2) { pk.ml = num(k.ml) === 5 ? 5 : 10; pk.regalo = reg; }
     if (k.ids) pk.ids = k.ids.slice();
+    if (num(k.desc) > 0) pk.desc = r2(num(k.desc));
     out.push(pk);
   }
   const ok = await saveCfg(Object.assign({ packs:out }, touch()));
@@ -4221,6 +4225,7 @@ window.elxCatalogo = async function () {
     const o = { id:(validos.length === 1 && !Array.isArray(k.ids) && num(k.ml) !== 5 && !(num(k.regalo) > 0 && num(k.regalo) !== 2)) ? 'combo' : (k.id || 'pack'), cat:null, nombre:k.nombre || 'Promo Elixir Packs', niveles:k.niveles.filter(n => num(n.min) > 0 && num(n.muestras) > 0).map(n => ({ min:num(n.min), muestras:num(n.muestras) })).sort((a, b) => a.min - b.min) };
     const esp = num(k.ml) === 5 || Array.isArray(k.ids) || (num(k.regalo) > 0 && num(k.regalo) !== 2);
     if (esp) { o.ml = num(k.ml) === 5 ? 5 : 10; o.regalo = Math.round(num(k.regalo)) || 2; }
+    if (num(k.desc) > 0) o.desc = r2(num(k.desc));
     if (Array.isArray(k.ids)) { o.ids = k.ids.filter(id => publicados.has(id)); if (!o.ids.length) return null; }
     return o;
   }).filter(Boolean);
@@ -4372,6 +4377,7 @@ function wsDraft(p, chat, ms) {
   if (p.entrega === 'Domicilio' && p.sector) { const sz = zonasCfg().flatMap(z => z.sectores).find(s => norm(s) === norm(p.sector.replace(/\s*\(.*$/, ''))); d.sector = sz || (/otro/i.test(p.sector) ? SECTOR_OTRO : ''); }
   if (p.entrega === 'Domicilio') { if (p.envio) d.envio = p.envio; else if (d.sector) envSector(d); }
   d._man = false; d.muestras = autoMuestras(d);
+  if (p.descuento) d.descuento = p.descuento;
   if (p.faltan.length) d.notas = (d.notas ? d.notas + ' · ' : '') + 'Revisar: no encontré en el catálogo ' + p.faltan.join(', ');
   return d;
 }
@@ -4889,7 +4895,7 @@ document.addEventListener('input', e => {
   } else if (FORM.kind === 'ingreso') {
     if (/^ig-(marca|modelo)(-otra)?$/.test(el.id)) ingresoRefresh(el); else ingresoPreview();
   } else if (FORM.kind === 'promos') {
-    const k = FORM.packs[+el.dataset.k], i = +el.dataset.i; if (!k) return; if (f === 'tier-min') k.niveles[i].min = el.value; else if (f === 'tier-mu') k.niveles[i].muestras = el.value; else if (f === 'pk-nombre') k.nombre = el.value; else if (f === 'pk-regalo') k.regalo = el.value;
+    const k = FORM.packs[+el.dataset.k], i = +el.dataset.i; if (!k) return; if (f === 'tier-min') k.niveles[i].min = el.value; else if (f === 'tier-mu') k.niveles[i].muestras = el.value; else if (f === 'pk-nombre') k.nombre = el.value; else if (f === 'pk-regalo') k.regalo = el.value; else if (f === 'pk-desc') k.desc = el.value;
   } else if (FORM.kind === 'detail') {
     if (f === 'wa-txt') { const a = $('#wa-open'); if (a) a.href = waLink(FORM.o.tel, el.value); }
   }
