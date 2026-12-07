@@ -721,3 +721,21 @@ body{padding-bottom:0}body:has(.bar.on){padding-bottom:84px}
   .vial.nt .nt-sc{transition:none;animation:none!important}
   .vial.nt .nt-l,.vial.nt .nt-r,.vial.nt .nt-chip,.vial.nt .nt-pill{transition:opacity .2s ease!important;transform:none!important}
 }
+
+/* Botones de tamaño: «Decants 5ml» / «Decants 10ml» */
+.opt .ml{display:flex;flex-direction:column;align-items:center;gap:1px;line-height:1.15;text-align:center}
+.opt .ml .dc{font-size:9.5px;letter-spacing:.14em}
+.opt .ml .mm{font-size:13px;letter-spacing:.08em;color:var(--ink)}
+.sizes input:checked + .opt .ml .mm{color:var(--accent)}
+/* Perfumes incluidos en la promo */
+a.ptag{display:inline-block;margin:6px 0 0;font:600 10.5px/1.3 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--gold-hi);text-decoration:none}
+a.ptag::before{content:"\1F381\00a0"}
+a.ptag:hover{text-decoration:underline}
+.pk-grid{margin:18px 0 4px}
+.pk-grid[hidden]{display:none}
+.pk-grid .hint{margin:0 0 10px;text-align:center}
+.pk-grid .mes-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+
+.opt .ml .mm{text-transform:none}
+#packs.un{max-width:230px;margin-left:auto;margin-right:auto}
+#packs.un .eq{max-width:230px}

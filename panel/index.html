@@ -846,7 +846,7 @@ const packDe = cat => C().packs.find(k => (!k.cat || k.cat === cat) && k.activo 
 // Combo libre: el pack cuenta los decants de 10 ml de cualquier categoría (si algún pack trajera categoría, solo cuenta esa). La muestra la elige ELIXIR.
 function promoPorPack(items) {
   return C().packs.filter(k => k.activo !== false && (k.niveles || []).length).map(k => {
-    const c = (items || []).filter(i => num(i.ml) === 10 && (!k.cat || catDe(i.perfumeId) === k.cat)).reduce((a, i) => a + num(i.qty), 0);
+    const c = (items || []).filter(i => num(i.ml) === (num(k.ml) === 5 ? 5 : 10) && (!k.cat || catDe(i.perfumeId) === k.cat) && (!Array.isArray(k.ids) || k.ids.includes(i.perfumeId))).reduce((a, i) => a + num(i.qty), 0);
     const tiers = k.niveles.slice().sort((a, b) => a.min - b.min);
     let n = 0; tiers.forEach(t => { if (c >= t.min) n = t.muestras; });
     const next = tiers.find(t => t.min > c) || null;
@@ -1229,7 +1229,7 @@ VIEWS.catalogo = function () {
     '<button class="card" type="button" data-act="openOrden" style="width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px"><span style="display:grid;gap:4px"><b>Orden en la página</b><span style="color:var(--muted);font-size:13px">Elige cuáles son los Perfumes del mes y cuál va primero en el catálogo</span></span>' + ic('chevron') + '</button>' +
     pendCatHTML() +
     '<h2 class="sec">Promo · Elixir Packs</h2>' +
-    '<button class="card" type="button" data-act="editPromos" style="width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:grid;gap:8px"><b>Combo libre · Decants Sorpresa de 2 ml</b>' + cfg.packs.map(k => '<span style="color:var(--muted);font-size:13px"><b style="color:var(--ink)">' + esc(k.nombre) + '</b>' + (k.activo === false ? ' (inactivo)' : '') + '<br>' + k.niveles.slice().sort((a, b) => a.min - b.min).map(t => t.min + ' decants → ' + t.muestras).join(' · ') + '</span>').join('') + '</span>' + ic('chevron') + '</button>' +
+    '<button class="card" type="button" data-act="editPromos" style="width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px"><span style="display:grid;gap:8px"><b>Promo packs · Decants Sorpresa</b>' + cfg.packs.map(k => '<span style="color:var(--muted);font-size:13px"><b style="color:var(--ink)">' + esc(k.nombre) + '</b>' + (k.activo === false ? ' (inactivo)' : '') + '<br>' + k.niveles.slice().sort((a, b) => a.min - b.min).map(t => t.min + ' decants de ' + (num(k.ml) === 5 ? 5 : 10) + ' ml → ' + t.muestras + ' de ' + (num(k.regalo) || 2) + ' ml').join(' · ') + (Array.isArray(k.ids) ? ' · ' + k.ids.length + ' perfumes' : '') + '</span>').join('') + '</span>' + ic('chevron') + '</button>' +
     '<h2 class="sec">Perfumes y precios</h2>' +
     (S.perfumes.length ? '<input class="search" id="cat-q" type="search" placeholder="Buscar por nombre o código" value="' + esc(S.qCat) + '" aria-label="Buscar perfumes" style="margin:4px 0 12px">' : '') +
     '<div id="cat-list">' + catList() + '</div>';
@@ -1502,7 +1502,7 @@ function renderMuestras() {
   const d = FORM.d, res = promoPorPack(d.items);
   if (!d._man) d.muestras = autoMuestras(d);
   const act = res.filter(r => r.c > 0);
-  const resumen = act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de 10 ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
+  const resumen = act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de ${num(r.pack.ml) === 5 ? 5 : 10} ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
   const slots = d.muestras.map((pid, i) => `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><label class="fld"><span>Muestra ${i + 1} · ${esc(catDe(pid) || 'sin categoría')}</span><select data-f="m-perfume" data-i="${i}">${muestraOpts(pid)}</select></label><button class="btn danger small" type="button" data-act="delMuestra" data-i="${i}" aria-label="Quitar muestra ${i + 1}">${ic('trash')}</button></div>`).join('');
   $('#of-mu').innerHTML = `<div class="note">${resumen}<div style="font-size:12px;color:var(--muted);margin-top:4px">La muestra de 2 ml es sorpresa: la eliges tú, de cualquier categoría.</div></div>${slots}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addMuestra">${ic('plus')}Agregar muestra</button>${d._man ? '<button class="btn ghost small" type="button" data-act="autoMuestras">Volver a automático</button>' : ''}</div>`;
 }
@@ -1753,15 +1753,17 @@ async function onFoto(file) {
 }
 function openPromos() {
   const cfg = C();
-  FORM = { kind:'promos', packs:cfg.packs.map(k => ({ id:k.id, cat:k.cat, nombre:k.nombre, activo:k.activo !== false, niveles:k.niveles.slice().sort((a, b) => a.min - b.min).map(n => Object.assign({}, n)) })) };
+  FORM = { kind:'promos', packs:cfg.packs.map(k => ({ id:k.id, cat:k.cat, nombre:k.nombre, activo:k.activo !== false, ml:k.ml || '', regalo:k.regalo || '', ids:Array.isArray(k.ids) ? k.ids.slice() : null, niveles:k.niveles.slice().sort((a, b) => a.min - b.min).map(n => Object.assign({}, n)) })) };
   renderPromos();
 }
 function renderPromos() {
   const P = FORM.packs;
-  openSheet('Promo · Elixir Packs', `<div class="form">${errBox()}<p style="margin:0;color:var(--muted)">Combo libre: el cliente arma su pedido con los decants de 10 ml que quiera, de cualquier categoría, y todos suman para las escalas. El Decant Sorpresa de 2 ml siempre lo eliges tú.</p>
-    ${P.map((k, j) => `<div class="card stack"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(k.cat || 'Todas las categorías')}</b><label class="sw"><input type="checkbox" data-f="pk-activo" data-k="${j}"${k.activo ? ' checked' : ''}><span>Activo</span></label></div>
+  openSheet('Promo · Elixir Packs', `<div class="form">${errBox()}<p style="margin:0;color:var(--muted)">Cada pack cuenta los decants del tamaño que indiques (5 o 10 ml). Si el pack trae perfumes marcados, solo esos participan. El Decant Sorpresa siempre lo eliges tú.</p>
+    ${P.map((k, j) => `<div class="card stack"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b>${esc(k.ids ? 'Perfumes seleccionados' : (k.cat || 'Todas las categorías'))}</b><label class="sw"><input type="checkbox" data-f="pk-activo" data-k="${j}"${k.activo ? ' checked' : ''}><span>Activo</span></label></div>
       <label class="fld"><span>Nombre que ve el cliente</span><input data-f="pk-nombre" data-k="${j}" value="${esc(k.nombre)}"></label>
-      ${k.niveles.map((x, i) => `<div class="tier"><label class="fld"><span>Decants de 10 ml</span><input data-f="tier-min" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.min)}"></label><label class="fld"><span>Muestras 2 ml</span><input data-f="tier-mu" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.muestras)}"></label><button class="btn danger small" type="button" data-act="rmTier" data-k="${j}" data-i="${i}" aria-label="Quitar escala">${ic('trash')}</button></div>`).join('')}
+      <div class="tier"><label class="fld"><span>Decants que cuentan</span><select data-f="pk-ml" data-k="${j}"><option value="10"${num(k.ml) !== 5 ? ' selected' : ''}>10 ml</option><option value="5"${num(k.ml) === 5 ? ' selected' : ''}>5 ml</option></select></label><label class="fld"><span>Decant Sorpresa (ml)</span><input data-f="pk-regalo" data-k="${j}" type="number" min="1" step="1" inputmode="numeric" value="${esc(k.regalo || 2)}"></label></div>
+      ${k.niveles.map((x, i) => `<div class="tier"><label class="fld"><span>Decants de ${num(k.ml) === 5 ? 5 : 10} ml</span><input data-f="tier-min" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.min)}"></label><label class="fld"><span>Decants Sorpresa</span><input data-f="tier-mu" data-k="${j}" data-i="${i}" type="number" min="1" step="1" inputmode="numeric" value="${esc(x.muestras)}"></label><button class="btn danger small" type="button" data-act="rmTier" data-k="${j}" data-i="${i}" aria-label="Quitar escala">${ic('trash')}</button></div>`).join('')}
+      ${k.ids ? `<div style="display:grid;gap:6px"><b style="font-size:13px">Perfumes de la promo (${k.ids.length})</b><div style="display:grid;gap:8px;max-height:280px;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:10px">${activos().map(p => `<label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" data-f="pk-id" data-k="${j}" data-pid="${esc(p.id)}"${k.ids.includes(p.id) ? ' checked' : ''}><span>${esc(nombreP(p))}</span></label>`).join('')}</div></div>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addTier" data-k="${j}">${ic('plus')}Agregar escala</button>${P.length > 1 ? `<button class="btn ghost small" type="button" data-act="rmPack" data-k="${j}">Quitar pack</button>` : ''}</div></div>`).join('')}
     </div>`,
     `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="savePromos">Guardar promo</button>`);
@@ -1775,7 +1777,12 @@ async function savePromos() {
     if (niv.some(x => x.min < 1 || x.muestras < 1)) return showErr('En ' + nombre + ', cada escala necesita decants y muestras de 1 o más.');
     if (new Set(niv.map(x => x.min)).size !== niv.length) return showErr('En ' + nombre + ' hay dos escalas con la misma cantidad de decants.');
     if (k.activo && !niv.length) return showErr(nombre + ' está activo pero no tiene escalas.');
-    out.push({ id:k.id, cat:k.cat || '', nombre, activo:!!k.activo, niveles:niv.sort((a, b) => a.min - b.min) });
+    const reg = Math.round(num(k.regalo)) || 2;
+    if (k.ids && !k.ids.length) return showErr('En ' + nombre + ' marca al menos un perfume.');
+    const pk = { id:k.id, cat:k.cat || '', nombre, activo:!!k.activo, niveles:niv.sort((a, b) => a.min - b.min) };
+    if (num(k.ml) === 5 || k.ids || reg !== 2) { pk.ml = num(k.ml) === 5 ? 5 : 10; pk.regalo = reg; }
+    if (k.ids) pk.ids = k.ids.slice();
+    out.push(pk);
   }
   const ok = await saveCfg(Object.assign({ packs:out }, touch()));
   if (ok) { closeSheet(); toast('Promo guardada. Falta publicar la página.'); }
@@ -4207,8 +4214,16 @@ window.elxCatalogo = async function () {
     const zonas = S.cfg.zonas.filter(z => z && String(z.nombre || '').trim() && num(z.tarifa) >= 0 && (z.sectores || []).length).map(z => ({ id:z.id, nombre:z.nombre, tarifa:num(z.tarifa), sectores:z.sectores }));
     cab.push('"envio": ' + A({ zonas }) + ',');
   }
-  const pk = (c.packs || []).find(k => k.activo !== false && (k.niveles || []).some(n => num(n.min) > 0 && num(n.muestras) > 0));
-  const packs = pk ? [{ id:'combo', cat:null, nombre:pk.nombre || 'Promo Elixir Packs', niveles:pk.niveles.filter(n => num(n.min) > 0 && num(n.muestras) > 0).map(n => ({ min:num(n.min), muestras:num(n.muestras) })).sort((a, b) => a.min - b.min) }] : [];
+  // Packs activos con escalas válidas. Un pack puede traer ml (tamaño que cuenta), regalo (ml del Decant Sorpresa) e ids (perfumes que participan, solo los publicados).
+  const publicados = new Set(lista.map(p => p.id));
+  const validos = (c.packs || []).filter(k => k.activo !== false && (k.niveles || []).some(n => num(n.min) > 0 && num(n.muestras) > 0));
+  const packs = validos.map(k => {
+    const o = { id:(validos.length === 1 && !Array.isArray(k.ids) && num(k.ml) !== 5 && !(num(k.regalo) > 0 && num(k.regalo) !== 2)) ? 'combo' : (k.id || 'pack'), cat:null, nombre:k.nombre || 'Promo Elixir Packs', niveles:k.niveles.filter(n => num(n.min) > 0 && num(n.muestras) > 0).map(n => ({ min:num(n.min), muestras:num(n.muestras) })).sort((a, b) => a.min - b.min) };
+    const esp = num(k.ml) === 5 || Array.isArray(k.ids) || (num(k.regalo) > 0 && num(k.regalo) !== 2);
+    if (esp) { o.ml = num(k.ml) === 5 ? 5 : 10; o.regalo = Math.round(num(k.regalo)) || 2; }
+    if (Array.isArray(k.ids)) { o.ids = k.ids.filter(id => publicados.has(id)); if (!o.ids.length) return null; }
+    return o;
+  }).filter(Boolean);
   const texto = cab.join('\n') + '\n"perfumes": [\n' + lineas.join(',\n') + '\n],\n"packs": ' + (packs.length ? '[ ' + packs.map(A).join(',\n') + ' ]' : '[]') + '\n};\n';
   return { texto, actualizado:ahora, perfumes:lista.length, fotosNuevas:nuevas, avisos, catalogoVersion:num(c.catalogoVersion), firma:dispSig() };
 };
@@ -4874,7 +4889,7 @@ document.addEventListener('input', e => {
   } else if (FORM.kind === 'ingreso') {
     if (/^ig-(marca|modelo)(-otra)?$/.test(el.id)) ingresoRefresh(el); else ingresoPreview();
   } else if (FORM.kind === 'promos') {
-    const k = FORM.packs[+el.dataset.k], i = +el.dataset.i; if (!k) return; if (f === 'tier-min') k.niveles[i].min = el.value; else if (f === 'tier-mu') k.niveles[i].muestras = el.value; else if (f === 'pk-nombre') k.nombre = el.value;
+    const k = FORM.packs[+el.dataset.k], i = +el.dataset.i; if (!k) return; if (f === 'tier-min') k.niveles[i].min = el.value; else if (f === 'tier-mu') k.niveles[i].muestras = el.value; else if (f === 'pk-nombre') k.nombre = el.value; else if (f === 'pk-regalo') k.regalo = el.value;
   } else if (FORM.kind === 'detail') {
     if (f === 'wa-txt') { const a = $('#wa-open'); if (a) a.href = waLink(FORM.o.tel, el.value); }
   }
@@ -4900,7 +4915,10 @@ document.addEventListener('change', e => {
   } else if (FORM.kind === 'perfume') {
     if (f === 'proveedor') pfProvCambio();
   } else if (FORM.kind === 'promos') {
-    if (f === 'pk-activo') { const k = FORM.packs[+el.dataset.k]; if (k) k.activo = el.checked; }
+    const k = FORM.packs[+el.dataset.k];
+    if (f === 'pk-activo') { if (k) k.activo = el.checked; }
+    else if (f === 'pk-ml') { if (k) { k.ml = +el.value; renderPromos(); } }
+    else if (f === 'pk-id') { if (k && k.ids) { const pid = el.dataset.pid, i = k.ids.indexOf(pid); if (el.checked && i < 0) k.ids.push(pid); else if (!el.checked && i >= 0) k.ids.splice(i, 1); } }
   } else if (FORM.kind === 'detail') {
     if (f === 'wa-tpl') updateWa();
   }
