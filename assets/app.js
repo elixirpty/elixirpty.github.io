@@ -67,7 +67,7 @@ const FOTOS = {
   "PF-006": "img/perfumes/PF-006.webp",
   "PF-007": "img/perfumes/PF-007.webp"
 };
-PERFUMES.forEach(p => { p.foto = p.foto || FOTOS[p.id] || ''; });
+PERFUMES.forEach(p => { p.foto = p.foto || FOTOS[p.id] || ((window.ELIXIR_NOTAS || {})[p.id] || {}).r || ''; });
 
 /* ============ LÓGICA (sin DOM) ============ */
 const SIZES = [5, 10];
