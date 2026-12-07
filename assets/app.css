@@ -739,3 +739,6 @@ a.ptag:hover{text-decoration:underline}
 .opt .ml .mm{text-transform:none}
 #packs.un{max-width:230px;margin-left:auto;margin-right:auto}
 #packs.un .eq{max-width:230px}
+
+.foot a.flogo{display:block;line-height:0;border-radius:6px}
+.foot a.flogo:focus-visible{outline:2px solid var(--gold-hi);outline-offset:4px}
