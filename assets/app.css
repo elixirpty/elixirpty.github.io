@@ -829,6 +829,9 @@ a.ptag:hover{text-decoration:underline}
 .ph-title{margin:0;font:500 clamp(22px,5.6vw,30px)/1.2 var(--display);letter-spacing:.02em;color:var(--ink)}
 .ph-lead{margin:10px auto 0;font:400 14.5px/1.55 var(--body);color:var(--muted)}
 #promo-home .combos{margin-top:0}
+/* Inicio: la promo es una vitrina: solo la foto de cada pack, los precios de 5 ml y 10 ml y el aviso del decant gratis (va en la foto) */
+#promo-home .cb-body>div:first-child,#promo-home .cb-rows,#promo-home .cb-gift,#promo-home .cb-add{display:none}
+#promo-home .cb-sz,#promo-home .cb-sz.on{pointer-events:none;cursor:default;border-color:rgba(224,163,58,.55);background:rgba(224,163,58,.10)}
 .ph-more{display:flex;justify-content:center;margin:26px 0 0}
 .ph-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:12px;border:1px solid #E0A33A;font:600 13px var(--body);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;text-align:center;color:var(--gold-hi)}
 .ph-more a:hover{background:rgba(224,163,58,.12)}
