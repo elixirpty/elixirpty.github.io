@@ -93,5 +93,32 @@
     if(st && !st.closest('.card.nt-wide')) setOpen(st, false, false);
   });
 
-  window.ELX_NT = { has: has, stage: stage };
+  /* Capa de notas para la tarjeta de pack: mismas imágenes e ingredientes del perfume, en una caja 4:5 centrada sobre el escenario.
+     Las medidas (261 x 326) son las de la caja de referencia; todo lo demás escala con ella. */
+  function fit(g, names){
+    var wpx = g[2] / 100 * 261, w = function(t){ return Math.ceil(t.length * 5.7 + 10); }, lines = 1;
+    if(g[4] === 'column'){ lines = 0; names.forEach(function(t){ lines += Math.max(1, Math.ceil(w(t) / wpx)); }); }
+    else { var used = 0; names.forEach(function(t){ var a = w(t) + 3; if(used + a > wpx && used > 0){ lines++; used = 0; } used += a; }); }
+    var gh = 24 + lines * 16.5;
+    return Math.round(Math.min(g[1], (326 - gh - 2) / 326 * 100) * 10) / 10;
+  }
+  function pack(id, i){
+    var n = N[id]; if(!n) return '';
+    var h = '<span class="cb-nt" data-i="' + i + '" aria-hidden="true">'
+      + '<img class="nt-l" src="' + esc(n.l) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.l) + ';--sl:' + n.s + '">'
+      + '<img class="nt-r" src="' + esc(n.d) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.r) + ';--sl:' + n.s + '">'
+      + '<img class="nt-f" src="' + esc(n.f) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.f) + '">';
+    for(var k = 0; k < 3; k++){
+      var g = n.g[k], names = n.n[k];
+      if(!g || !names || !names.length) continue;
+      h += '<span class="nt-g" style="left:' + g[0] + '%;top:' + fit(g, names) + '%;width:' + g[2] + '%;text-align:' + g[3] + '">'
+        + '<span class="nt-gh" style="text-align:' + g[3] + '"><span class="nt-pill" style="--d:' + HEAD[k] + 's">' + LAB[k] + '</span></span>'
+        + '<span class="nt-chips" style="flex-direction:' + g[4] + ';justify-content:' + g[5] + '">'
+        + names.map(function(t, q){ return '<span class="nt-chip" style="--d:' + (BASE[k] + q * 0.08).toFixed(2) + 's;--tx:' + DIR[k] + 'px">' + esc(t) + '</span>'; }).join('')
+        + '</span></span>';
+    }
+    return h + '</span>';
+  }
+
+  window.ELX_NT = { has: has, stage: stage, pack: pack };
 })();

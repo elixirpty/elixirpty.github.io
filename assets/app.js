@@ -878,7 +878,7 @@ const CB_ESC = { 'PF-001':.84, 'PF-004':.8, 'PF-003':.66, 'PF-008':.86, 'PF-011'
 const CB_AU = { 'PF-001':'74,123,208', 'PF-004':'46,127,184', 'PF-003':'34,184,196', 'PF-008':'224,163,58', 'PF-011':'43,179,160', 'PF-002':'212,69,90' };
 const CB_CORTO = { 'PF-001':'Sauvage', 'PF-004':'Acqua di Giò', 'PF-003':'Eros', 'PF-008':'1 Million Black', 'PF-011':'Le Beau', 'PF-002':'Born in Roma' };
 const CB_ROT = [-5, 0, 5];
-const CB_BOX = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="22" width="32" height="21" rx="3" fill="#E0A33A"/><rect x="8" y="22" width="32" height="6" rx="2" fill="#C98A22"/><rect x="5" y="15" width="38" height="9" rx="2.5" fill="#F3E39A"/><rect x="20.5" y="15" width="7" height="28" fill="#FFF6CF"/><path d="M24 15C18 15 12 13 12 8.5 12 5 16.5 4.5 19.5 7.5 21.5 9.5 23 12 24 15z" fill="#FFF6CF"/><path d="M24 15c6 0 12-2 12-6.5C36 5 31.500 4.500 28.500 7.500 26.500 9.500 25 12 24 15z" fill="#FFF6CF"/><circle cx="24" cy="15" r="3" fill="#E0A33A"/></svg>';
+const CB_BOX = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="22" width="32" height="21" rx="3" fill="#C8202F"/><rect x="8" y="22" width="32" height="6" rx="2" fill="#9E121D"/><rect x="10.5" y="30" width="3" height="11" rx="1.5" fill="#FFFFFF" opacity="0.16"/><rect x="5" y="15" width="38" height="9" rx="2.5" fill="#E23B4D" stroke="#F3C453" stroke-width="0.9"/><rect x="20.5" y="15" width="7" height="28" fill="#F3C453"/><rect x="22.4" y="15" width="1.6" height="28" fill="#FFF0B8" opacity="0.7"/><path d="M24 15C18 15 12 13 12 8.5 12 5 16.5 4.5 19.5 7.5 21.5 9.5 23 12 24 15z" fill="#F3C453" stroke="#C98A22" stroke-width="0.8"/><path d="M24 15c6 0 12-2 12-6.5C36 5 31.5 4.5 28.5 7.5 26.5 9.5 25 12 24 15z" fill="#F3C453" stroke="#C98A22" stroke-width="0.8"/><circle cx="24" cy="15" r="3" fill="#E0A33A" stroke="#FFF0B8" stroke-width="0.8"/></svg>';
 const CB_SP = [[8,70,11,0],[88,92,14,1.1],[22,150,8,2],[78,160,9,.6],[14,218,12,1.6],[90,232,8,2.4]];
 const CB_IC = {
   dia:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
@@ -904,13 +904,15 @@ function comboCard(c, idx, ml){
   const regTx = r.reg.map(g => pl(g.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + g.ml + ' ml').join(' + ');
   const nGift = r.reg.reduce((t, g) => t + g.n, 0);
   const mid = 1;
+  const nt = r.ps.map((x, i) => (window.ELX_NT && ELX_NT.pack && ELX_NT.has(x.p.id)) ? ELX_NT.pack(x.p.id, i) : '');
   return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
     + '<div class="cb-stage">'
     + '<span class="cb-fx" aria-hidden="true"></span>'
     + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + '<br>de regalo</span></span>' : '')
     + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
     + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
-    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
+    + '<div class="cb-bots">' + r.ps.map((x, i) => (nt[i] ? '<button type="button" class="cb-bot" data-i="' + i + '" aria-expanded="false" aria-label="Ver notas de ' + esc(x.p.marca + ' ' + x.p.modelo) + '"' : '<div class="cb-bot"') + ' style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span>' + (nt[i] ? '</button>' : '</div>')).join('') + '</div>'
+    + (nt.some(Boolean) ? '<span class="cb-scrim" aria-hidden="true"></span>' + nt.map(h => h || '').join('') + '<span class="cb-hint" aria-hidden="true"><span class="pc">Pasa el cursor para ver las notas</span><span class="tap">Toca un frasco para ver sus notas</span></span><button type="button" class="cb-nx" tabindex="-1" aria-label="Cerrar las notas"></button>' : '')
     + '</div>'
     + '<div class="cb-body"><div><div class="cb-kick">Promo Elixir Pack</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
@@ -928,7 +930,35 @@ if($('#combos')){
     box.hidden = false;
     ['cb-lead', 'cb-sep', 'cb-lead2'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
     const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
+    /* notas de cada perfume: cursor (computador) o toque (celular) sobre el frasco */
+    const setNt = (art, i, tap) => {
+      art.querySelectorAll('.cb-bot').forEach(b => { const on = +b.dataset.i === i; b.classList.toggle('is-open', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+      art.querySelectorAll('.cb-nt').forEach(n => n.classList.toggle('is-open', +n.dataset.i === i));
+      art.classList.toggle('nt-on', i >= 0); art.classList.toggle('nt-tp', i >= 0 && !!tap);
+    };
+    let ptype = 'mouse';
+    document.addEventListener('pointerdown', e => { ptype = e.pointerType || 'mouse'; }, true);
+    box.addEventListener('pointerover', e => {
+      if(e.pointerType !== 'mouse') return;
+      const b = e.target.closest('button.cb-bot'), art = b && b.closest('.cb'); if(art) setNt(art, +b.dataset.i, false);
+    });
+    box.addEventListener('pointerout', e => {
+      if(e.pointerType !== 'mouse') return;
+      const b = e.target.closest('button.cb-bot'); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+      const art = b.closest('.cb'); if(art && !art.classList.contains('nt-tp')) setNt(art, -1, false);
+    });
+    box.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('button.cb-bot'); if(b && b.matches(':focus-visible')) setNt(b.closest('.cb'), +b.dataset.i, false); });
+    box.addEventListener('focusout', e => { const b = e.target.closest && e.target.closest('button.cb-bot'), art = b && b.closest('.cb'); if(art && !art.classList.contains('nt-tp')) setNt(art, -1, false); });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.querySelectorAll('.cb.nt-on').forEach(a => setNt(a, -1, false)); });
     box.addEventListener('click', e => {
+      const bt = e.target.closest('button.cb-bot'), nx = e.target.closest('button.cb-nx');
+      if(nx){ setNt(nx.closest('.cb'), -1, false); return; }
+      if(bt){
+        const art = bt.closest('.cb'), i = +bt.dataset.i, tipo = e.detail === 0 ? 'teclado' : ptype;
+        if(tipo === 'mouse') setNt(art, i, false);
+        else setNt(art, bt.classList.contains('is-open') ? -1 : i, true);
+        return;
+      }
       const sb = e.target.closest('button.cb-sz'), ab = e.target.closest('button.cb-add');
       if(sb && !sb.disabled){
         const x = lista.find(y => y.c.id === sb.dataset.cb); if(!x) return;
