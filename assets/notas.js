@@ -93,32 +93,29 @@
     if(st && !st.closest('.card.nt-wide')) setOpen(st, false, false);
   });
 
-  /* Capa de notas para la tarjeta de pack: mismas imágenes e ingredientes del perfume, en una caja 4:5 centrada sobre el escenario.
-     Las medidas (261 x 326) son las de la caja de referencia; todo lo demás escala con ella. */
-  function fit(g, names){
-    var wpx = g[2] / 100 * 261, w = function(t){ return Math.ceil(t.length * 5.7 + 10); }, lines = 1;
-    if(g[4] === 'column'){ lines = 0; names.forEach(function(t){ lines += Math.max(1, Math.ceil(w(t) / wpx)); }); }
-    else { var used = 0; names.forEach(function(t){ var a = w(t) + 3; if(used + a > wpx && used > 0){ lines++; used = 0; } used += a; }); }
-    var gh = 24 + lines * 16.5;
-    return Math.round(Math.min(g[1], (326 - gh - 2) / 326 * 100) * 10) / 10;
-  }
-  function pack(id, i){
-    var n = N[id]; if(!n) return '';
-    var h = '<span class="cb-nt" data-i="' + i + '" aria-hidden="true">'
-      + '<img class="nt-l" src="' + esc(n.l) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.l) + ';--sl:' + n.s + '">'
-      + '<img class="nt-r" src="' + esc(n.d) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.r) + ';--sl:' + n.s + '">'
-      + '<img class="nt-f" src="' + esc(n.f) + '" alt="" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.f) + '">';
-    for(var k = 0; k < 3; k++){
-      var g = n.g[k], names = n.n[k];
-      if(!g || !names || !names.length) continue;
-      h += '<span class="nt-g" style="left:' + g[0] + '%;top:' + fit(g, names) + '%;width:' + g[2] + '%;text-align:' + g[3] + '">'
-        + '<span class="nt-gh" style="text-align:' + g[3] + '"><span class="nt-pill" style="--d:' + HEAD[k] + 's">' + LAB[k] + '</span></span>'
-        + '<span class="nt-chips" style="flex-direction:' + g[4] + ';justify-content:' + g[5] + '">'
-        + names.map(function(t, q){ return '<span class="nt-chip" style="--d:' + (BASE[k] + q * 0.08).toFixed(2) + 's;--tx:' + DIR[k] + 'px">' + esc(t) + '</span>'; }).join('')
-        + '</span></span>';
+  /* Tarjeta de pack: al pasar el cursor (o tocar la imagen) los 3 frascos se acercan y a cada lado salen, pegadas al frasco,
+     las imágenes de sus ingredientes: el de la izquierda solo por su izquierda, el del centro por ambos lados y el de la derecha solo por su derecha.
+     Todo se mide en unidades de --bx (alto de la caja del escenario; 204 es la medida de diseño), así que escala con la tarjeta. */
+  var REF = 204, X1 = [20, 50, 80], SC1 = [0.66, 0.84, 0.66], TUCK = 12, NOTCH = 'PF-003';
+  var BA = { 'PF-001':0.467, 'PF-004':0.552, 'PF-003':0.712, 'PF-008':0.407, 'PF-011':0.495, 'PF-002':0.6 };   /* ancho / alto del frasco (img/promo) */
+  var AR = { 'PF-001':[0.54, 0.58], 'PF-004':[0.47, 0.45], 'PF-003':[0.53, 0.38], 'PF-008':[0.61, 0.6], 'PF-011':[0.9, 0.69], 'PF-002':[0.49, 0.58] };   /* ancho / alto de la imagen izq y der */
+  function r4(v){ return Math.round(v * 10000) / 10000; }
+  function pack(ids, F){
+    var out = '';
+    function mk(i, k, side, d){
+      var id = ids[i], n = N[id]; if(!n || !BA[id] || !AR[id]) return;
+      var ar = AR[id][k], h = Math.min(112, Math.sqrt(6000 / ar)), w = h * ar;
+      if(w > 70){ w = 70; h = w / ar; }
+      h = Math.round(h); w = Math.round(w);
+      var notch = (id === NOTCH && side === 'L') ? Math.round(w * 0.42) : 0;   /* Eros: la imagen izq tiene un hueco transparente de ese ancho en el lado del frasco */
+      var bw = REF * F[id] * (i === 1 ? 1.1 : 1) * SC1[i] * BA[id];
+      var off = side === 'L' ? (-bw / 2 + (notch || TUCK) - w) : (bw / 2 - (notch || TUCK));
+      var W = 'calc(var(--bx) * ' + r4(w / REF) + ')';
+      out += '<img class="cb-ni ' + (side === 'L' ? 'l' : 'r') + '" src="' + esc(k === 0 ? n.l : n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" style="left:max(3px,min(calc(100% - ' + W + ' - 3px),calc(' + X1[i] + '% + var(--bx) * ' + r4(off / REF) + ')));bottom:calc(var(--fl) + 2px);width:' + W + ';height:calc(var(--bx) * ' + r4(h / REF) + ');--d:' + d + 's">';
     }
-    return h + '</span>';
+    mk(0, 0, 'L', 0); mk(1, 0, 'L', 0.08); mk(1, 1, 'R', 0.16); mk(2, 1, 'R', 0.24);
+    return out;
   }
 
-  window.ELX_NT = { has: has, stage: stage, pack: pack };
+  window.ELX_NT = { has: has, stage: stage, pack: pack, sc: SC1, x: X1 };
 })();

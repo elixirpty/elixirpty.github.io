@@ -904,15 +904,16 @@ function comboCard(c, idx, ml){
   const regTx = r.reg.map(g => pl(g.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + g.ml + ' ml').join(' + ');
   const nGift = r.reg.reduce((t, g) => t + g.n, 0);
   const mid = 1;
-  const nt = r.ps.map((x, i) => (window.ELX_NT && ELX_NT.pack && ELX_NT.has(x.p.id)) ? ELX_NT.pack(x.p.id, i) : '');
+  const ids = r.ps.map(x => x.p.id), nt = !!(window.ELX_NT && ELX_NT.pack && ids.every(id => ELX_NT.has(id)));
+  const NSC = nt ? ELX_NT.sc : [1, 1, 1];
   return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
-    + '<div class="cb-stage">'
+    + '<div class="cb-stage"' + (nt ? ' role="button" tabindex="0" aria-expanded="false" aria-label="Ver las notas de los 3 perfumes del ' + esc(c.nombre) + '"' : '') + '>'
     + '<span class="cb-fx" aria-hidden="true"></span>'
     + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + '<br>de regalo</span></span>' : '')
     + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
     + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
-    + '<div class="cb-bots">' + r.ps.map((x, i) => (nt[i] ? '<button type="button" class="cb-bot" data-i="' + i + '" aria-expanded="false" aria-label="Ver notas de ' + esc(x.p.marca + ' ' + x.p.modelo) + '"' : '<div class="cb-bot"') + ' style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span>' + (nt[i] ? '</button>' : '</div>')).join('') + '</div>'
-    + (nt.some(Boolean) ? '<span class="cb-scrim" aria-hidden="true"></span>' + nt.map(h => h || '').join('') + '<span class="cb-hint" aria-hidden="true"><span class="pc">Pasa el cursor para ver las notas</span><span class="tap">Toca un frasco para ver sus notas</span></span><button type="button" class="cb-nx" tabindex="-1" aria-label="Cerrar las notas"></button>' : '')
+    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + (nt ? ';--sc:' + NSC[i] + ';--cs:' + (Math.round(100 / NSC[i]) / 100) + ';--cmt:' + Math.round(44 / NSC[i]) + 'px' : '') + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
+    + (nt ? '<span class="cb-scrim" aria-hidden="true"></span>' + ELX_NT.pack(ids, CB_ESC) + '<span class="cb-hint" aria-hidden="true"><span class="pc">Pasa el cursor para ver las notas</span><span class="tap">Toca la imagen para ver las notas</span></span>' : '')
     + '</div>'
     + '<div class="cb-body"><div><div class="cb-kick">Promo Elixir Pack</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
@@ -930,33 +931,44 @@ if($('#combos')){
     box.hidden = false;
     ['cb-lead', 'cb-sep', 'cb-lead2'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
     const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
-    /* notas de cada perfume: cursor (computador) o toque (celular) sobre el frasco */
-    const setNt = (art, i, tap) => {
-      art.querySelectorAll('.cb-bot').forEach(b => { const on = +b.dataset.i === i; b.classList.toggle('is-open', on); b.setAttribute('aria-expanded', on ? 'true' : 'false'); });
-      art.querySelectorAll('.cb-nt').forEach(n => n.classList.toggle('is-open', +n.dataset.i === i));
-      art.classList.toggle('nt-on', i >= 0); art.classList.toggle('nt-tp', i >= 0 && !!tap);
+    /* notas de los 3 perfumes: cursor (computador) o toque (celular) sobre la imagen del pack.
+       Los frascos se acercan (sin tocar el diseño en reposo: se mide dónde está cada uno y se desplaza hasta su lugar) y salen las imágenes de las notas */
+    const stOf = el => (el && el.closest) ? el.closest('.cb-stage[role="button"]') : null;
+    const setNt = (art, on, tap) => {
+      if(on && !art.classList.contains('nt-on')){
+        const bots = art.querySelector('.cb-bots'), X = (window.ELX_NT && ELX_NT.x) || [20, 50, 80];
+        if(bots) art.querySelectorAll('.cb-bot').forEach((b, i) => b.style.setProperty('--dx', (X[i] / 100 * bots.offsetWidth - (b.offsetLeft + b.offsetWidth / 2)).toFixed(1) + 'px'));
+      }
+      const st = art.querySelector('.cb-stage[role="button"]'); if(st) st.setAttribute('aria-expanded', on ? 'true' : 'false');
+      art.classList.toggle('nt-on', on); art.classList.toggle('nt-tp', on && !!tap);
     };
     let ptype = 'mouse';
     document.addEventListener('pointerdown', e => { ptype = e.pointerType || 'mouse'; }, true);
     box.addEventListener('pointerover', e => {
       if(e.pointerType !== 'mouse') return;
-      const b = e.target.closest('button.cb-bot'), art = b && b.closest('.cb'); if(art) setNt(art, +b.dataset.i, false);
+      const st = stOf(e.target), art = st && st.closest('.cb'); if(art && !art.classList.contains('nt-on')) setNt(art, true, false);
     });
     box.addEventListener('pointerout', e => {
       if(e.pointerType !== 'mouse') return;
-      const b = e.target.closest('button.cb-bot'); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
-      const art = b.closest('.cb'); if(art && !art.classList.contains('nt-tp')) setNt(art, -1, false);
+      const st = stOf(e.target); if(!st || (e.relatedTarget && st.contains(e.relatedTarget))) return;
+      const art = st.closest('.cb'); if(!art.classList.contains('nt-tp')) setNt(art, false, false);
     });
-    box.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('button.cb-bot'); if(b && b.matches(':focus-visible')) setNt(b.closest('.cb'), +b.dataset.i, false); });
-    box.addEventListener('focusout', e => { const b = e.target.closest && e.target.closest('button.cb-bot'), art = b && b.closest('.cb'); if(art && !art.classList.contains('nt-tp')) setNt(art, -1, false); });
-    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.querySelectorAll('.cb.nt-on').forEach(a => setNt(a, -1, false)); });
+    box.addEventListener('focusin', e => { const st = stOf(e.target); if(st && st.matches(':focus-visible')) setNt(st.closest('.cb'), true, false); });
+    box.addEventListener('focusout', e => {
+      const st = stOf(e.target); if(!st || (e.relatedTarget && st.contains(e.relatedTarget))) return;
+      const art = st.closest('.cb'); if(!art.classList.contains('nt-tp')) setNt(art, false, false);
+    });
+    box.addEventListener('keydown', e => {
+      if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.cb-stage[role="button"]')){ e.preventDefault(); setNt(e.target.closest('.cb'), true, false); }
+    });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') box.querySelectorAll('.cb.nt-on').forEach(a => setNt(a, false, false)); });
+    document.addEventListener('click', e => { box.querySelectorAll('.cb.nt-tp').forEach(a => { if(!a.contains(e.target) || !stOf(e.target)) setNt(a, false, false); }); });
     box.addEventListener('click', e => {
-      const bt = e.target.closest('button.cb-bot'), nx = e.target.closest('button.cb-nx');
-      if(nx){ setNt(nx.closest('.cb'), -1, false); return; }
-      if(bt){
-        const art = bt.closest('.cb'), i = +bt.dataset.i, tipo = e.detail === 0 ? 'teclado' : ptype;
-        if(tipo === 'mouse') setNt(art, i, false);
-        else setNt(art, bt.classList.contains('is-open') ? -1 : i, true);
+      const st = stOf(e.target);
+      if(st){
+        const art = st.closest('.cb'), tipo = e.detail === 0 ? 'teclado' : ptype;
+        if(tipo === 'mouse' || tipo === 'teclado') setNt(art, true, false);
+        else setNt(art, !art.classList.contains('nt-on'), true);
         return;
       }
       const sb = e.target.closest('button.cb-sz'), ab = e.target.closest('button.cb-add');
