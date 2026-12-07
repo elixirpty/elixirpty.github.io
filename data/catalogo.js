@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-07T06:29:46Z",
+"actualizado": "2026-12-07T08:07:51Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
