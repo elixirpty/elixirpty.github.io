@@ -864,6 +864,85 @@ const CAT_ICON = {"arabes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"c
   window.addEventListener('pageshow', e => { if(e.persisted) location.reload(); });
 }
 
+/* ---- Promo: packs listos (Classic, Premium y Legend) ----
+   Cada pack son 3 perfumes (día, noche y ocasión especial). Los precios salen del catálogo y la rebaja y el
+   Decant Sorpresa salen de la promo activa (PACKS), con la misma cuenta del pedido. Si falta un perfume
+   o un tamaño está agotado, ese tamaño (o el pack) no se ofrece. */
+const COMBOS = [
+  { id:'classic', nombre:'Pack Classic', frase:'Menta y manzana verde, coco y bergamota, vainilla y haba tonka.', ps:[['PF-003','dia'], ['PF-011','noche'], ['PF-002','esp']] },
+  { id:'premium', nombre:'Pack Premium', frase:'Lavanda y pimienta, piña y cardamomo, coco y ámbar gris.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-011','esp']] },
+  { id:'legend', nombre:'Pack Legend', frase:'Marino y fresco, piña y cardamomo, vainilla y lavanda.', ps:[['PF-004','dia'], ['PF-008','noche'], ['PF-002','esp']] }
+];
+const CB_ROL = { dia:['Día', 'Día'], noche:['Noche', 'Noche'], esp:['Ocasión especial', 'Especial'] };
+const CB_ESC = { 'PF-001':.84, 'PF-004':.8, 'PF-003':.66, 'PF-008':.86, 'PF-011':.86, 'PF-002':.7 };
+const CB_IC = {
+  dia:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+  noche:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  esp:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>'
+};
+const CB_GIFT = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F3E39A" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+function comboCalc(c, ml){
+  const ps = c.ps.map(([id, rol]) => ({ p:BY_ID[id], rol }));
+  if(ps.some(x => !x.p || x.p.precios[ml] == null || isOut(x.p, ml))) return null;
+  const its = ps.map(x => ({ p:x.p, ml, q:1, price:x.p.precios[ml], total:x.p.precios[ml] }));
+  const sub = r2(its.reduce((t, i) => t + i.total, 0)), g = gift(its);
+  const dto = Math.min(sub, r2(g.list.reduce((t, r) => t + r.dto, 0)));
+  return { ps, sub, dto, total:r2(sub - dto), reg:g.list.filter(r => r.n).map(r => ({ n:r.n, ml:r.pack.regalo })) };
+}
+function comboCard(c, idx, ml){
+  const r = comboCalc(c, ml), c5 = comboCalc(c, 5), c10 = comboCalc(c, 10);
+  const sz = (m, k) => {
+    const on = m === ml;
+    return '<button type="button" class="cb-sz' + (on ? ' on' : '') + '" data-cb="' + c.id + '" data-ml="' + m + '" aria-pressed="' + on + '"' + (k ? '' : ' disabled') + '><span>Decants ' + m + 'ml</span>'
+      + (k ? '<b>' + money(k.total) + '</b>' + (k.dto > 0 ? '<s>' + money(k.sub) + '</s>' : '') : '<b class="ag">Agotado</b>') + '</button>';
+  };
+  const regTx = r.reg.map(g => pl(g.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + g.ml + ' ml').join(' + ');
+  const nGift = r.reg.reduce((t, g) => t + g.n, 0);
+  const mid = 1, boxH = 252 - 44 - 54;
+  return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
+    + '<div class="cb-stage">'
+    + (nGift ? '<span class="cb-badge">3 + ' + nGift + ' gratis</span>' : '')
+    + '<span class="cb-num">Pack ' + String(idx + 1).padStart(2, '0') + ' · Para él</span>'
+    + '<span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
+    + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:' + Math.round(boxH * CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)) + 'px"><span class="cb-cap">' + CB_ROL[x.rol][1] + '</span></div>').join('') + '</div>'
+    + '</div>'
+    + '<div class="cb-body"><div><div class="cb-kick">Promo Elixir Pack</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
+    + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
+    + (nGift || r.dto > 0 ? '<div class="cb-gift">' + CB_GIFT + '<span>' + (nGift ? '<b>+ ' + esc(regTx) + ' gratis</b> · lo elige ELIXIR' : '') + (r.dto > 0 ? (nGift ? '<br>' : '') + '<em>' + (nGift ? 'Además el' : 'El') + ' total baja ' + money(r.dto) + ' frente a comprarlos por separado.</em>' : '') + '</span></div>' : '')
+    + '<div class="cb-szs" role="group" aria-label="Tamaño de los decants">' + sz(5, c5) + sz(10, c10) + '</div>'
+    + '<button type="button" class="cb-add" data-cb-add="' + c.id + '" data-ml="' + ml + '"><span data-cb-t>Quiero este pack</span><span>' + money(r.total) + '</span></button>'
+    + '</div></article>';
+}
+if($('#combos')){
+  const lista = COMBOS.map((c, i) => ({ c, i, ml:comboCalc(c, 5) ? 5 : (comboCalc(c, 10) ? 10 : 0) })).filter(x => x.ml);
+  if(lista.length && PACKS.length){
+    const box = $('#combos'), pick = {};
+    lista.forEach(x => { pick[x.c.id] = x.ml; });
+    box.innerHTML = lista.map(x => comboCard(x.c, x.i, x.ml)).join('');
+    box.hidden = false;
+    ['cb-lead', 'cb-sep', 'cb-lead2'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
+    const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
+    box.addEventListener('click', e => {
+      const sb = e.target.closest('button.cb-sz'), ab = e.target.closest('button.cb-add');
+      if(sb && !sb.disabled){
+        const x = lista.find(y => y.c.id === sb.dataset.cb); if(!x) return;
+        pick[x.c.id] = +sb.dataset.ml;
+        const old = box.querySelector('article[data-cb="' + x.c.id + '"]'); if(!old) return;
+        old.outerHTML = comboCard(x.c, x.i, pick[x.c.id]);
+        const nb = box.querySelector('button.cb-sz[data-cb="' + x.c.id + '"][data-ml="' + pick[x.c.id] + '"]'); if(nb) nb.focus();
+      } else if(ab){
+        const x = lista.find(y => y.c.id === ab.dataset.cbAdd); if(!x) return;
+        const ml = +ab.dataset.ml, r = comboCalc(x.c, ml); if(!r) return;
+        soltarEnviado();
+        r.ps.forEach(y => { const k = y.p.id + '|' + ml; state.cart[k] = (state.cart[k] || 0) + 1; });
+        saveCart(); renderCart();
+        const t = ab.querySelector('[data-cb-t]'); ab.classList.add('ok'); t.textContent = 'Pack agregado';
+        setTimeout(() => { ab.classList.remove('ok'); t.textContent = 'Quiero este pack'; }, 1800);
+      }
+    });
+  }
+}
+
 /* ---- Promo: packs ---- */
 if($('#packs')){
   if(PACKS.length){
