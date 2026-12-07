@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-07T08:17:58Z",
+"actualizado": "2026-12-07T08:40:00Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -76,5 +76,6 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-003","sku":"ELX-VERS-001","marca":"Versace","modelo":"Eros - EDP","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":6,"10":11},"inm":1},
 {"id":"PF-047","sku":"ELX-VER-047","marca":"Versace","modelo":"Eros - EDT","conc":"Eau de Toilette","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-047-9fb12c12.webp"}
 ],
-"packs": []
+"packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"ids":["PF-001","PF-004","PF-003","PF-013","PF-008","PF-011","PF-002"]},
+{"id":"promo10","cat":null,"nombre":"Promo Elixir Pack - Decants 10ml","niveles":[{"min":3,"muestras":1}],"ml":10,"regalo":5,"ids":["PF-001","PF-004","PF-003","PF-013","PF-008","PF-011","PF-002"]} ]
 };
