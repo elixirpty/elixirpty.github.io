@@ -929,7 +929,7 @@ if($('#combos')){
     box.innerHTML = lista.map(x => comboCard(x.c, x.i, x.ml)).join('');
     box.hidden = false;
     const ph = $('#promo-home'); if(ph){ ph.hidden = false; const mes = $('#mes'); if(mes) mes.hidden = true; ph.querySelectorAll('.cb-sz').forEach(b => { b.tabIndex = -1; }); }   /* en el Inicio la promo reemplaza a Perfumes del mes */
-    ['cb-lead', 'cb-sep', 'cb-lead2'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
+    ['cb-lead'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
     const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
     /* notas de los 3 perfumes: cursor (computador) o toque (celular) sobre la imagen del pack.
        Los frascos no se mueven: solo salen, por detrás de cada uno, las imágenes de sus notas (se ubican con la medida real de cada frasco) */
@@ -996,49 +996,11 @@ if($('#combos')){
   }
 }
 
-/* ---- Promo: packs ---- */
-if($('#packs')){
-  if(PACKS.length){
-    $('#promo').hidden = false;
-    const icons = n => Array.from({ length: Math.min(n, 6) }, () => '<svg class="ic smp" aria-hidden="true"><use href="#ic-smp"/></svg>').join('');
-    const decs = n => Array.from({ length: Math.min(n, 10) }, () => '<svg class="ic dec" aria-hidden="true"><use href="#ic-dec"/></svg>').join('');
-    let act = 0;
-    const pn0 = $('#pk-note'), svg0 = pn0 && pn0.querySelector('svg.gift'), GIFT_SVG = svg0 ? svg0.outerHTML : '';
-    const paint = () => {
-      $('#pk-tabs').innerHTML = PACKS.length > 1 ? PACKS.map((k, i) => '<button type="button" role="tab" class="seg-b' + (i === act ? ' on' : '') + '" aria-selected="' + (i === act) + '" data-i="' + i + '">' + esc(packLbl(k)) + '</button>').join('') : '';
-      const tiers = [...PACKS[act].niveles].sort((a, b) => a.min - b.min);
-      $('#packs').innerHTML = tiers.map((t, i) => '<button type="button" class="eq" data-min="' + t.min + '" data-gift="' + t.muestras + '" style="animation-delay:' + (i * 70) + 'ms">'
-        + '<span class="sr">' + t.min + ' decants de ' + PACKS[act].ml + ' ml y ' + pl(t.muestras, 'Decant Sorpresa gratis', 'Decants Sorpresa gratis') + ' de ' + PACKS[act].regalo + ' ml' + (PACKS[act].desc > 0 ? ' y ' + money(PACKS[act].desc) + ' menos en el total' : '') + '. Selecciona este pack para armar tu combo' + (PACKS[act].ids ? ' con los perfumes de la promo' : (PACKS[act].cat ? ' ' + esc(packLbl(PACKS[act]).toLowerCase()) : ' con los perfumes que prefieras')) + '</span>'
-        + '<span class="n a" aria-hidden="true">' + t.min + '</span><span class="p" aria-hidden="true">+</span><span class="n g" aria-hidden="true">' + t.muestras + '</span>'
-        + '<span class="mv" aria-hidden="true">' + decs(t.min) + '</span><span aria-hidden="true"></span><span class="s" aria-hidden="true">' + icons(t.muestras) + '</span>'
-        + '<span class="gp" aria-hidden="true">+' + t.muestras + ' gratis</span></button>').join('');
-      const k = PACKS[act], pn = $('#pk-note'), pg = $('#pk-grid'), t0 = tiers[0];
-      $('#packs').style.gridTemplateColumns = 'repeat(' + Math.max(1, Math.min(tiers.length, 3)) + ', minmax(0,1fr))'; $('#packs').classList.toggle('un', tiers.length === 1);
-      if(pn && t0) pn.innerHTML = '<b>' + (k.ids ? 'Elige ' + t0.min + ' decants de ' + k.ml + ' ml entre los perfumes de la promo' : 'La promo aplica únicamente a decants de ' + k.ml + ' ml') + ' ' + GIFT_SVG + '</b>' + (k.ids ? 'Combina los que quieras. ' : 'Combina los perfumes que quieras, árabes, de diseñador o ambos. ') + 'El Decant Sorpresa, de ' + k.regalo + ' ml, siempre lo selecciona ELIXIR.' + (k.desc > 0 ? ' Además, tu total baja ' + money(k.desc) + '.' : '');
-      if(pg){
-        const ps = k.ids ? PERFUMES.filter(p => packOk(k, p)) : [];
-        pg.hidden = !ps.length;
-        pg.innerHTML = ps.length ? '<p class="hint">Perfumes de la promo</p><div class="mes-grid">' + ps.map(p => {
-          const tone = p.tipo === 'Árabe' ? 'a' : 'd';
-          return '<div class="mes-card" role="group" aria-label="' + esc(p.marca + ' ' + p.modelo) + '"><span class="ph">' + (p.foto ? '<img src="' + esc(p.foto) + '" alt="' + esc(p.marca + ' ' + p.modelo) + '" loading="lazy" decoding="async">' : vial(k.ml, tone)) + '</span><span class="tx"><span class="m1">' + esc(p.marca) + '</span><span class="m2">' + esc(p.modelo) + '</span></span></div>';
-        }).join('') + '</div>' : '';
-      }
-    };
-    $('#pk-tabs').addEventListener('click', e => {
-      const b = e.target.closest('button[data-i]');
-      if(!b) return;
-      act = +b.dataset.i; paint();
-      const on = $('#pk-tabs button.on'); if(on) on.focus();
-    });
-    $('#packs').addEventListener('click', e => {
-      const b = e.target.closest('button.eq'); if(!b) return;
-      const k = PACKS[act], cs = CATS.find(c => c.id === k.cat), u = new URLSearchParams();
-      if(cs && PERFUMES.some(p => p.tipo === k.cat)) u.set('c', cs.slug);
-      u.set('promo', b.dataset.min + '-' + b.dataset.gift); u.set('pk', k.id);
-      location.href = 'catalogo.html?' + u.toString();
-    });
-    paint();
-  } else { const none = $('#promo-none'); if(none) none.hidden = false; }
+/* ---- Promo: la página muestra solo los packs (las tarjetas de #combos) ---- */
+if($('#promo')){
+  const cbs = $('#combos');
+  if(PACKS.length && cbs && !cbs.hidden){ $('#promo').hidden = false; }
+  else { const none = $('#promo-none'); if(none) none.hidden = false; }
 }
 
 /* ---- Catálogo ---- */
