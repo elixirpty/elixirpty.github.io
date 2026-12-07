@@ -414,6 +414,7 @@ function selSize(p){
   return SIZES.find(x => p.precios[x] != null && !isOut(p, x)) || SIZES.find(x => p.precios[x] != null) || 10;
 }
 function mediaBase(p, ml){
+  if(window.ELX_NT && ELX_NT.has(p.id)) return ELX_NT.stage(p);   // tarjeta con notas: foto en reposo + ingredientes al pasar el cursor
   if(p.foto) return '<img src="' + esc(p.foto) + '" alt="' + esc(p.marca + ' ' + p.modelo) + '" loading="lazy"><span class="szb">Decant ' + ml + ' ml</span>';
   return vial(ml, p.tipo === 'Árabe' ? 'a' : 'd');
 }
@@ -448,7 +449,7 @@ function cardHTML(p){
     + '<span class="opt"><span class="ml">' + s + ' ml</span><span class="pr">' + money(p.precios[s]) + '</span></span></label>'
   ).join('');
   return '<article class="card' + (out ? ' out' : '') + '" data-id="' + p.id + '">'
-    + '<div class="vial" data-vial>' + mediaHTML(p, ml) + '</div>'
+    + '<div class="vial' + (window.ELX_NT && ELX_NT.has(p.id) ? ' nt' : '') + '" data-vial>' + mediaHTML(p, ml) + '</div>'
     + etqHTML(p)
     + '<div class="info">'
     +   '<p class="marca">' + esc(p.marca) + '</p>'
@@ -507,7 +508,11 @@ function updateCard(card){
   const p = BY_ID[card.dataset.id];
   const ck = card.querySelector('input[type=radio]:checked'); if(!ck) return; const ml = +ck.value;
   state.sel[p.id] = ml;
-  card.querySelector('[data-vial]').innerHTML = mediaHTML(p, ml);
+  const vl = card.querySelector('[data-vial]');
+  if(vl.querySelector('.nt-st')){   // tarjeta con notas: no se vuelve a dibujar la foto; solo la cinta de agotado
+    const rb = vl.querySelector('.rib'); if(rb) rb.remove();
+    if(isOut(p, ml)) vl.insertAdjacentHTML('beforeend', RIBBON);
+  } else vl.innerHTML = mediaHTML(p, ml);
   const ap = card.querySelector('[data-add-p]'); if(ap) ap.textContent = money(p.precios[ml]);
 }
 function updateBadges(){
@@ -905,7 +910,7 @@ if($('#grid')){
     add(id, selSize(BY_ID[id]), b);
   });
   $('#grid').addEventListener('error', e => {
-    if(e.target.tagName !== 'IMG') return;
+    if(e.target.tagName !== 'IMG' || e.target.closest('.nt-st')) return;
     const card = e.target.closest('.card'); if(!card) return;
     BY_ID[card.dataset.id].foto = '';
     updateCard(card);

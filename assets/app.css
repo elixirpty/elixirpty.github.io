@@ -682,3 +682,42 @@ body:has(#mes) footer.foot{margin-top:44px}
 #grid .card.hl{border-color:#e0a33a;box-shadow:0 0 0 2px #e0a33a,0 0 34px rgba(224,163,58,.45);transition:box-shadow .4s}
 body{padding-bottom:0}body:has(.bar.on){padding-bottom:84px}
 .foot{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+
+/* ===== Tarjeta con notas (foto en reposo + ingredientes al pasar el cursor / tocar) ===== */
+.vial.nt{aspect-ratio:4/5;display:block;padding:0;background:#050505;container-type:inline-size;overflow:hidden}
+.vial.nt .nt-st{position:absolute;top:0;left:0;display:block;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;cursor:pointer;overflow:hidden;text-align:left;font:inherit;font-size:11.5px;font-size:calc(100cqw * .0348);line-height:1.2;letter-spacing:normal;text-transform:none;color:#F4EEE2;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vial.nt .nt-st:focus-visible{outline:2px solid #e0a33a;outline-offset:-2px}
+.vial.nt .nt-sc{position:absolute;top:0;left:0;width:100%;height:100%;display:block;pointer-events:none;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .3s ease-out}
+.vial.nt .nt-sc img{position:absolute;display:block;max-width:none;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.vial.nt .nt-rest{left:0;width:100%}
+.vial.nt .nt-rest.mk{-webkit-mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 var(--m,4%),#000 91%,rgba(0,0,0,0) 100%);mask-image:linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 var(--m,4%),#000 91%,rgba(0,0,0,0) 100%)}
+.vial.nt .nt-l,.vial.nt .nt-r{opacity:0;filter:drop-shadow(0 0 9px rgba(224,163,58,.38));transition:opacity .55s ease,transform .75s cubic-bezier(.2,.7,.2,1)}
+.vial.nt .nt-l{transform-origin:100% 60%;transform:translateX(calc(var(--sl,16) * 1%)) scale(.93)}
+.vial.nt .nt-r{transform-origin:0% 50%;transform:translateX(calc(var(--sl,16) * -1%)) scale(.93);transition-delay:.1s}
+.vial.nt .is-open .nt-l,.vial.nt .is-open .nt-r{opacity:1;transform:none}
+.vial.nt .nt-shade{position:absolute;left:0;bottom:0;width:100%;height:16%;display:block;pointer-events:none;background:linear-gradient(rgba(5,5,5,0),rgba(5,5,5,.72));transition:opacity .3s ease}
+.vial.nt .nt-hint{position:absolute;left:0;bottom:4%;width:100%;display:block;pointer-events:none;text-align:center;font-size:.87em;letter-spacing:.22em;text-transform:uppercase;color:#D9D0C0;text-shadow:0 1px 6px rgba(0,0,0,.9);transition:opacity .3s ease}
+.vial.nt .nt-hint .tap{display:none}
+.vial.nt .nt-g{position:absolute;display:block;pointer-events:none}
+.vial.nt .nt-gh{display:block;margin-bottom:.435em}
+.vial.nt .nt-pill{display:inline-block;padding:.4em .8em .4em 1em;border-radius:999px;background:rgba(5,5,5,.88);border:1px solid rgba(243,227,154,.8);font-size:.87em;font-weight:600;letter-spacing:.22em;text-transform:uppercase;line-height:1.2;color:#F3E39A;opacity:0;transition:opacity .4s ease var(--d,0s)}
+.vial.nt .nt-chips{display:flex;flex-wrap:wrap;gap:.35em;align-items:flex-start}
+.vial.nt .nt-chip{display:block;padding:.087em .52em;border-radius:.52em;background:rgba(5,5,5,.66);font-size:1em;line-height:1.4;color:#F4EEE2;text-shadow:0 1px 6px rgba(0,0,0,.9);opacity:0;transform:translateX(var(--tx,0px));transition:opacity .45s ease var(--d,0s),transform .45s ease var(--d,0s)}
+.vial.nt .is-open .nt-pill{opacity:1}
+.vial.nt .is-open .nt-chip{opacity:1;transform:none}
+.vial.nt .is-open .nt-shade,.vial.nt .is-open .nt-hint{opacity:0}
+.vial.nt svg.rib{z-index:3}
+@media (hover:none){
+  .vial.nt .nt-hint .pc{display:none}
+  .vial.nt .nt-hint .tap{display:inline}
+  .vial.nt .nt-st.is-open .nt-sc{animation:nt-sway 5s ease-in-out infinite alternate}
+}
+@keyframes nt-sway{from{transform:perspective(900px) rotateX(-1deg) rotateY(-4deg)}to{transform:perspective(900px) rotateX(-1deg) rotateY(4deg)}}
+@media (max-width:639px){
+  .vial.nt .nt-hint{font-size:clamp(7.5px,.87em,10px);letter-spacing:.1em;bottom:3%}
+  .card.nt-wide{grid-column:1 / -1}
+}
+@media (prefers-reduced-motion:reduce){
+  .vial.nt .nt-sc{transition:none;animation:none!important}
+  .vial.nt .nt-l,.vial.nt .nt-r,.vial.nt .nt-chip,.vial.nt .nt-pill{transition:opacity .2s ease!important;transform:none!important}
+}
