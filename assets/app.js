@@ -549,6 +549,7 @@ function saveCart(){ LS.set('elx_cart', state.cart); }
 function saveForm(){ LS.set('elx_form', state.form); }
 
 function renderCart(){
+  reglasEntrega();
   const its = cartItems(state.cart), t = totals(its), n = its.reduce((s, i) => s + i.q, 0), empty = !its.length;
   $('#hcount').textContent = n;
   $('#bar').classList.toggle('on', n > 0);
@@ -589,7 +590,22 @@ function renderCart(){
   updateSend();
   updateBadges();
 }
+/* Metro (entrega en persona) solo en Panamá y Panamá Oeste. Delivery e interior se pagan por adelantado: sin efectivo. */
+const PROV_METRO = ['Panamá', 'Panamá Oeste'];
+function reglasEntrega(){
+  const f = state.form, hayMetro = PROV_METRO.includes(f.prov);
+  if(!hayMetro) f.entrega = 'Domicilio';
+  $('#e-ret').disabled = !hayMetro;
+  $('#e-ret').closest('label').style.display = hayMetro ? '' : 'none';
+  $('#e-dom').checked = f.entrega === 'Domicilio'; $('#e-ret').checked = f.entrega === 'Estación del Metro';
+  const pagos = f.entrega === 'Estación del Metro' ? CONFIG.pagos : CONFIG.pagos.filter(p => p !== 'Efectivo');
+  if(f.pago && !pagos.includes(f.pago)) f.pago = '';
+  const sel = $('#f-pago'), html = '<option value="">Elige un método</option>' + pagos.map(p => '<option>' + esc(p) + '</option>').join('');
+  if(sel.dataset.ops !== pagos.join('|')){ sel.innerHTML = html; sel.dataset.ops = pagos.join('|'); }
+  sel.value = f.pago;
+}
 function updateSend(){
+  reglasEntrega();
   const msg = buildMessage(state);
   $('#send').href = waLink(msg);
   $('#preview').value = msg;
