@@ -886,8 +886,8 @@ const CAT_ICON = {"arabes": "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"c
    o un tamaño está agotado, ese tamaño (o el pack) no se ofrece. */
 const COMBOS = [
   { id:'classic', nombre:'Pack Classic', frase:'Menta y manzana verde, coco y bergamota, vainilla y haba tonka.', ps:[['PF-003','dia'], ['PF-011','noche'], ['PF-002','esp']] },
-  { id:'premium', nombre:'Pack Premium', frase:'Marino y fresco, piña y cardamomo, vainilla y lavanda.', ps:[['PF-004','dia'], ['PF-008','noche'], ['PF-002','esp']] },
-  { id:'legend', nombre:'Pack Legend', frase:'Lavanda y pimienta, piña y cardamomo, coco y ámbar gris.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-011','esp']] }
+  { id:'premium', nombre:'Pack Premium', frase:'Marino y fresco, piña y cardamomo, coco y ámbar gris.', ps:[['PF-004','dia'], ['PF-008','noche'], ['PF-011','esp']] },
+  { id:'legend', nombre:'Pack Legend', frase:'Lavanda y pimienta, piña y cardamomo, vainilla y lavanda.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-002','esp']] }
 ];
 const CB_ROL = { dia:['Día', 'Día'], noche:['Noche', 'Noche'], esp:['Ocasión especial', 'Especial'] };
 const CB_ESC = { 'PF-001':.84, 'PF-004':.8, 'PF-003':.66, 'PF-008':.86, 'PF-011':.86, 'PF-002':.7 };
