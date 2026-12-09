@@ -832,6 +832,16 @@ a.ptag:hover{text-decoration:underline}
 /* Inicio: la promo es una vitrina: solo la foto de cada pack, los precios de 5 ml y 10 ml y el aviso del decant gratis (va en la foto) */
 #promo-home .cb-body>div:first-child,#promo-home .cb-rows,#promo-home .cb-gift,#promo-home .cb-add{display:none}
 #promo-home .cb-sz,#promo-home .cb-sz.on{pointer-events:none;cursor:default;border-color:rgba(224,163,58,.55);background:rgba(224,163,58,.10)}
+/* Inicio: título del pack (Pack Classic, Pack Premium, Pack Legend) entre los frascos y Día / Noche / Especial */
+.cb-pt{display:none}
+#promo-home .cb-stage{--fl:122px}
+#promo-home .cb-cap{margin-top:80px}
+#promo-home .cb-pt{display:flex;align-items:center;justify-content:center;gap:12px;position:absolute;left:0;right:0;bottom:calc(var(--fl) - 66px);z-index:6;pointer-events:none;font:600 20px/1.2 var(--display);letter-spacing:.06em;color:var(--gold-hi);text-shadow:0 1px 8px rgba(0,0,0,.85)}
+#promo-home .cb-pt::before,#promo-home .cb-pt::after{content:"";flex:none;width:clamp(18px,9cqw,44px);height:1px;background:linear-gradient(90deg,rgba(243,227,154,0),rgba(243,227,154,.85))}
+#promo-home .cb-pt::after{transform:scaleX(-1)}
+@container (max-width:420px){#promo-home .cb-cap b{font-size:10.5px}}
+@container (max-width:340px){#promo-home .cb-cap b{font-size:10px;letter-spacing:-.01em}}
+@container (max-width:300px){#promo-home .cb-cap b{font-size:9.5px;letter-spacing:-.02em}}
 .ph-more{display:flex;justify-content:center;margin:26px 0 0}
 .ph-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:12px;border:1px solid #E0A33A;font:600 13px var(--body);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;text-align:center;color:var(--gold-hi)}
 .ph-more a:hover{background:rgba(224,163,58,.12)}
