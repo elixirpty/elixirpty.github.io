@@ -421,7 +421,7 @@ function selSize(p){
 }
 function mediaBase(p, ml){
   if(window.ELX_NT && ELX_NT.has(p.id)) return ELX_NT.stage(p);   // tarjeta con notas: foto en reposo + ingredientes al pasar el cursor
-  if(p.foto) return '<img src="' + esc(p.foto) + '" alt="' + esc(p.marca + ' ' + p.modelo) + '" loading="lazy"><span class="szb">Decants ' + ml + 'ml</span>';
+  if(p.foto) return '<img src="' + esc(p.foto) + '" alt="' + esc(p.marca + ' ' + p.modelo) + '" loading="lazy">';
   return vial(ml, p.tipo === 'Árabe' ? 'a' : 'd');
 }
 const RIBBON = '<svg class="rib" viewBox="0 0 100 100" role="img" aria-label="Agotado"><defs><linearGradient id="ribg" x1="100%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#ff5a68"/><stop offset=".4" stop-color="#f12b40"/><stop offset="1" stop-color="#b01f2f"/></linearGradient></defs><polygon points="55,0 100,0 0,100 0,55" fill="url(#ribg)"/><polygon points="55,0 100,0 99,1 54.5,1" fill="#fff" opacity=".18"/><text x="38.75" y="38.75" text-anchor="middle" dominant-baseline="central" transform="rotate(-45 38.75 38.75)">SOLD OUT</text></svg>';
