@@ -945,7 +945,7 @@ if($('#combos')){
     lista.forEach(x => { pick[x.c.id] = x.ml; });
     box.innerHTML = lista.map(x => comboCard(x.c, x.i, x.ml)).join('');
     box.hidden = false;
-    const ph = $('#promo-home'); if(ph){ ph.hidden = false; const mes = $('#mes'); if(mes) mes.hidden = true; ph.querySelectorAll('.cb-sz').forEach(b => { b.tabIndex = -1; }); }   /* en el Inicio la promo reemplaza a Perfumes del mes */
+    const ph = $('#promo-home'); if(ph){ ph.hidden = false; const mes = $('#mes'); if(mes) mes.hidden = true; }   /* en el Inicio la promo reemplaza a Perfumes del mes */
     ['cb-lead'].forEach(id => { const el = $('#' + id); if(el) el.hidden = false; });
     const poster = box.closest('.poster'); if(poster) poster.classList.add('has-combos');
     /* notas de los 3 perfumes: cursor (computador) o toque (celular) sobre la imagen del pack.
