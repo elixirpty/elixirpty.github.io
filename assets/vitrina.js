@@ -1,5 +1,5 @@
 /* Vitrina de colecciones (se abre con «Ver catálogo» en Inicio):
-   3 nichos iluminados; al tocar uno, zoom tipo cámara y se elige Hombres / Mujeres / Todos */
+   3 nichos iluminados; al tocar Árabes o Diseñador abre directo su catálogo con Hombres y Mujeres (Nicho: zoom con «Próximamente») */
 (function(){
   // La ventana #x-cats la crea app.js al tocar «Ver catálogo»: se espera a que aparezca
   function buscar(){
@@ -89,6 +89,9 @@ function montar(box){
     n.addEventListener('click', function(){
       if(actual !== null) return;
       n.classList.add('lit');
+      var c = CATS[+n.dataset.i];
+      // Árabes y Diseñador: van directo al catálogo con Hombres y Mujeres juntos (ahí se filtra si quiere)
+      if(!c.soon){ setTimeout(function(){ location.href = 'catalogo.html?c=' + c.slug; }, reduce ? 0 : 420); return; }
       setTimeout(function(){ abrir(+n.dataset.i); }, reduce ? 0 : 420);
     });
   });
