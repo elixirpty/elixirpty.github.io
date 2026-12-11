@@ -1832,6 +1832,8 @@ function openIngreso() {
     <div class="g3">${n('ig-p100', 'Por caja (frasco completo)', 'placeholder="$"')}${n('ig-p5', 'Por 5 ml', 'placeholder="$"')}${n('ig-p10', 'Por 10 ml', 'placeholder="$"')}</div>
     <div class="margin-box" id="ig-prev"></div>
     <label class="sw"><input type="checkbox" id="ig-pub" data-f="ig" checked><span>Mostrar en la página web</span></label>
+    ${packsConIds().length ? `<label class="sw"><input type="checkbox" id="ig-promo" data-f="ig"><span>En la Promo Elixir Pack</span></label>
+    <small style="color:var(--muted);margin-top:-6px">Encendido: el perfume entra en la promo. Apagado: no sale en la promo.</small>` : ''}
     <div class="note" id="ig-sum" hidden></div></div>${lst('dl-prov', uniq('proveedor'))}${lst('dl-pais', PAISES.concat(uniq('pais')))}`,
     `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveIngreso">Ingresar al inventario</button>`);
   ingresoPreview();
@@ -1846,7 +1848,7 @@ function ingresoRefresh(el) {
     fill('ig-prov', ex.proveedor); fill('ig-pais', ex.pais); fill('ig-mercado', ex.mercado);
     fill('ig-p100', ex.precios && ex.precios[100]); fill('ig-p5', ex.precios && ex.precios[5]); fill('ig-p10', ex.precios && ex.precios[10]);
     [['ig-tipo', ex.tipo], ['ig-genero', ex.genero], ['ig-conc', ex.conc]].forEach(([id, v]) => { const e = $('#' + id); if (e && v && [...e.options].some(o => o.value === v)) e.value = v; });
-    $('#ig-ml').value = mlFrasco(ex); $('#ig-pub').checked = !!ex.publicar;
+    $('#ig-ml').value = mlFrasco(ex); $('#ig-pub').checked = !!ex.publicar; if ($('#ig-promo')) $('#ig-promo').checked = enPromo(ex.id);
     if (!F.foto && fotoSrc(ex)) { $('#ig-thumb').innerHTML = thumb(ex, true); $('#ig-fbtn').textContent = 'Cambiar foto'; }
   }
   if (!ex) F.matchId = '';
@@ -1889,8 +1891,14 @@ async function saveIngreso() {
   const cambio = !ex || keys.some(k => JSON.stringify(obj[k]) !== JSON.stringify(ex[k]));
   if (!(await saveDoc('perfumes', obj))) return;
   if (!(await saveDoc('compras', { id:uid('CMP'), fecha:val('ig-fecha'), perfumeId:id, frascos:fr, mlFrasco:ml, costoUnit:r2(cu), transporte:tr, otros:0, proveedor:t('ig-prov'), factura:'', notas:'' }))) return;
-  if (cambio) await saveCfg(touch());
-  closeSheet(); toast(`Ingresado: ${fr} × ${ml} ml de ${nombreP(obj)}. Stock +${fr * ml} ml.` + (cambio && publicar ? ' Falta publicar la página.' : ''));
+  // Botón «En la Promo Elixir Pack»: agrega o quita el perfume de los packs con lista de perfumes
+  const igP = $('#ig-promo'); let cambioPromo = false;
+  if (igP && igP.checked !== enPromo(id)) {
+    const packs = (C().packs || []).map(k => { if (!Array.isArray(k.ids)) return k; const ids = k.ids.filter(x => x !== id); if (igP.checked) ids.push(id); return Object.assign({}, k, { ids }); });
+    cambioPromo = await saveCfg(Object.assign({ packs }, touch()));
+  }
+  if (cambio && !cambioPromo) await saveCfg(touch());
+  closeSheet(); toast(`Ingresado: ${fr} × ${ml} ml de ${nombreP(obj)}. Stock +${fr * ml} ml.` + ((cambio || cambioPromo) && publicar ? ' Falta publicar la página.' : ''));
 }
 
 /* ---------------- Exportar a Excel / Sheets (CSV) ---------------- */
