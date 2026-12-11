@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-11T23:16:15Z",
+"actualizado": "2026-12-11T23:35:01Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -30,7 +30,7 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-038","sku":"ELX-BHA-038","marca":"Bharara","modelo":"King","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-038-4ab6685a.webp"},
 {"id":"PF-013","sku":"ELX-CAR-013","marca":"Carolina Herrera","modelo":"La Bomba Intense","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":80,"precios":{"5":13,"10":25},"inm":1,"foto":"fotos/PF-013-ecf822df.webp"},
 {"id":"PF-001","sku":"ELX-DIO-001","marca":"Dior","modelo":"Sauvage","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":18},"inm":1},
-{"id":"PF-070","sku":"ELX-EMP-070","marca":"Emporio Armani","modelo":"Power of You","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"inm":1},
+{"id":"PF-070","sku":"ELX-EMP-070","marca":"Emporio Armani","modelo":"Power of You","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"inm":1,"foto":"fotos/PF-070-Fmxjiivi.jpg"},
 {"id":"PF-030","sku":"ELX-LAT-030","marca":"Emporio Armani","modelo":"Stronger With You - Intensely","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":8,"10":15},"foto":"fotos/PF-030-419fdd05.webp"},
 {"id":"PF-010","sku":"ELX-GIO-010","marca":"Giorgio Armani","modelo":"Acqua di Gio","conc":"Eau de Toilette","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":7,"10":13},"foto":"fotos/PF-010-4c69db87.webp"},
 {"id":"PF-004","sku":"ELX-ARM-001","marca":"Giorgio Armani","modelo":"Acqua di Gio Profondo","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"inm":1,"mes":1},
@@ -66,6 +66,6 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-061","sku":"ELX-VAL-061","marca":"Valentino","modelo":"Donna Born in Roma","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"foto":"fotos/PF-061-31702a57.webp"},
 {"id":"PF-003","sku":"ELX-VERS-001","marca":"Versace","modelo":"Eros - EDP","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":7,"10":13},"inm":1}
 ],
-"packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"desc":1,"ids":["PF-001","PF-004","PF-003","PF-013","PF-008","PF-011","PF-002"]},
-{"id":"promo10","cat":null,"nombre":"Promo Elixir Pack - Decants 10ml","niveles":[{"min":3,"muestras":1}],"ml":10,"regalo":5,"desc":2,"ids":["PF-001","PF-004","PF-003","PF-013","PF-008","PF-011","PF-002"]} ]
+"packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"desc":1,"ids":["PF-001","PF-004","PF-003","PF-008","PF-011","PF-002"]},
+{"id":"promo10","cat":null,"nombre":"Promo Elixir Pack - Decants 10ml","niveles":[{"min":3,"muestras":1}],"ml":10,"regalo":5,"desc":2,"ids":["PF-001","PF-004","PF-003","PF-008","PF-011","PF-002"]} ]
 };
