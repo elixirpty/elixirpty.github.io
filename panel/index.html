@@ -1194,7 +1194,7 @@ function filaPerfume(p) {
     const ago = agotadoKeys(p), todo = agotadoTotal(p), enWeb = p.publicar && p.estado !== 'INACTIVO';
     const chipP = (ml, lbl) => { const v = num(pr[ml]); if (!v) return ''; const m = margenDe(p, ml); return '<span class="' + (ago.indexOf(ml) !== -1 ? 'out' : (m != null && m < cfg.margenMin ? 'low' : '')) + '">' + lbl + ' ' + money(v) + '</span>'; };
     return '<button class="row" type="button" data-act="editPerfume" data-id="' + esc(p.id) + '">' + thumb(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div>' + (p.sku ? '<div class="s"><span class="code">' + esc(p.sku) + '</span></div>' : '') + '<div class="prices">' + chipP(5, '5 ml') + chipP(10, '10 ml') + chipP(100, 'Frasco') + (!num(pr[5]) && !num(pr[10]) && !num(pr[100]) ? '<span class="low">Sin precio</span>' : '') + '</div></span>' +
-      '<span class="r">' + (enWeb && p.mes === true ? '<span class="chip">★ Del mes ' + (listaMes().findIndex(x => x.id === p.id) + 1) + '</span>' : '') + (enWeb && !todo ? (p.inmediata === true ? '<span class="chip info">Inmediata</span>' : '<span class="chip">Bajo pedido</span>') : '') + (enWeb && todo ? '<span class="chip bad">Agotado</span>' : '<span class="chip ' + (enWeb ? 'ok' : '') + '">' + (enWeb ? 'En la página' : 'Oculto') + '</span>') + (m10 != null ? '<span class="code">Margen ' + pct(m10) + '</span>' : '') + '</span></button>';
+      '<span class="r">' + (enPromo(p.id) ? '<span class="chip acc">Promo</span>' : '') + (enWeb && p.mes === true ? '<span class="chip">★ Del mes ' + (listaMes().findIndex(x => x.id === p.id) + 1) + '</span>' : '') + (enWeb && !todo ? (p.inmediata === true ? '<span class="chip info">Inmediata</span>' : '<span class="chip">Bajo pedido</span>') : '') + (enWeb && todo ? '<span class="chip bad">Agotado</span>' : '<span class="chip ' + (enWeb ? 'ok' : '') + '">' + (enWeb ? 'En la página' : 'Oculto') + '</span>') + (m10 != null ? '<span class="code">Margen ' + pct(m10) + '</span>' : '') + '</span></button>';
   }
 /* Catálogo ordenado: categoría (Árabes, Diseñadores, Nicho) y dentro, género (Hombres, Mujeres) */
 const COL_CATS = [['Árabe', 'Perfumes Árabes'], ['Diseñador', 'Perfumes Diseñadores'], ['Nicho', 'Perfumes Nicho']];
@@ -1708,6 +1708,8 @@ function openPerfume(id, pre) {
     <label class="sw"><input type="checkbox" id="pf-mes" data-f="mes"${d.mes === true ? ' checked' : ''}><span>Perfume del mes (portada de la página)</span></label>
     <small style="color:var(--muted);margin-top:-6px">Salen hasta 3 en la primera página, con su foto. Solo se muestran si el perfume está en la página. El orden lo cambias en Catálogo → Orden en la página.</small>
     <label class="sw"><input type="checkbox" id="pf-inm" data-f="inmediata"${d.inmediata === true ? ' checked' : ''}><span>Entrega inmediata (lo tengo en mano)</span></label>
+    ${packsConIds().length ? `<label class="sw"><input type="checkbox" id="pf-promo"${enPromo(d.id) ? ' checked' : ''}><span>En la Promo Elixir Pack</span></label>
+    <small style="color:var(--muted);margin-top:-6px">Encendido: el perfume entra en la promo y la página le pone «Incluido en la Promo Elixir Pack». Apagado: sale de la promo.</small>` : ''}
     <small style="color:var(--muted);margin-top:-6px">Encendido: la página lo muestra como «Entrega inmediata». Apagado: sale como «Bajo pedido · 2 a 4 días», para que tengas tiempo de comprarlo.</small>
     <label class="sw"><input type="checkbox" id="pf-agot" data-f="agotado"${d.agotado === true ? ' checked' : ''}><span>Marcar como agotado (cinta roja en la página)</span></label>
     <small style="color:var(--muted);margin-top:-6px">Se pone solo cuando tus ml en stock no alcanzan para un tamaño (si ya registraste compras de este perfume). Usa este interruptor para forzarlo, por ejemplo si se acabó y aún no lo registras.</small>
@@ -1719,6 +1721,8 @@ function openPerfume(id, pre) {
   $('#pf-margin').innerHTML = perfumeMargenHTML(d);
   pfProvNota();
 }
+const packsConIds = () => (C().packs || []).filter(k => Array.isArray(k.ids));
+const enPromo = id => packsConIds().some(k => k.ids.includes(id));
 async function savePerfume() {
   const d = FORM.d;
   const mm = mmVal('pf'); d.marca = mm.marca; d.modelo = mm.modelo;
@@ -1732,7 +1736,13 @@ async function savePerfume() {
   const keys = ['marca', 'modelo', 'conc', 'genero', 'tipo', 'ml', 'precios', 'publicar', 'agotado', 'inmediata', 'etiqueta', 'mes', 'estado', 'fotoId', 'fotoUrl', 'sku'];
   const cambio = !FORM.orig || keys.some(k => JSON.stringify(obj[k]) !== JSON.stringify(FORM.orig[k]));
   const ok = await saveDoc('perfumes', obj);
-  if (ok) { if (cambio) await saveCfg(touch()); closeSheet(); toast(cambio ? 'Guardado. Falta publicar la página.' : 'Guardado'); }
+  // Botón «En la Promo Elixir Pack»: agrega o quita este perfume de los packs que tienen lista de perfumes
+  const pSw = $('#pf-promo'); let cambioPromo = false;
+  if (ok && pSw && pSw.checked !== enPromo(obj.id)) {
+    const packs = (C().packs || []).map(k => { if (!Array.isArray(k.ids)) return k; const ids = k.ids.filter(x => x !== obj.id); if (pSw.checked) ids.push(obj.id); return Object.assign({}, k, { ids }); });
+    cambioPromo = await saveCfg(Object.assign({ packs }, touch()));
+  }
+  if (ok) { if (cambio && !cambioPromo) await saveCfg(touch()); closeSheet(); toast(cambio || cambioPromo ? 'Guardado. Falta publicar la página.' : 'Guardado'); }
 }
 async function prepPhoto(file) {
   let bmp; try { bmp = await createImageBitmap(file, { imageOrientation:'from-image' }); } catch (e) { bmp = await createImageBitmap(file); }
