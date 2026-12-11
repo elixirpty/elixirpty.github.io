@@ -40,7 +40,7 @@
     st.classList.toggle('is-open', open);
     st.setAttribute('aria-expanded', open ? 'true' : 'false');
     var card = st.closest('.card');
-    if(card) card.classList.toggle('nt-wide', !!(open && tap));   // en celular la tarjeta ocupa las 2 columnas al tocarla
+    if(card) card.classList.toggle('nt-wide', !!(open && tap));   // marca de toque (no cambia el tamaño de la tarjeta)
     if(!open){ var sc = st.firstChild; if(sc && sc.style){ sc.style.removeProperty('--rx'); sc.style.removeProperty('--ry'); } }
   }
   function closeOthers(st){
@@ -79,10 +79,6 @@
     var abrir = !st.classList.contains('is-open');
     closeOthers(st);
     setOpen(st, abrir, true);
-    if(abrir && window.matchMedia && window.matchMedia('(max-width:639px)').matches){
-      var card = st.closest('.card');
-      if(card) setTimeout(function(){ card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 60);
-    }
   });
   document.addEventListener('focusin', function(e){
     var st = e.target.closest && e.target.closest('.nt-st');

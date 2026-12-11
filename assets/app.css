@@ -709,9 +709,7 @@ body{padding-bottom:0}body:has(.bar.on){padding-bottom:84px}
   .vial.nt .nt-st.is-open .nt-sc{animation:nt-sway 5s ease-in-out infinite alternate}
 }
 @keyframes nt-sway{from{transform:perspective(900px) rotateX(-1deg) rotateY(-4deg)}to{transform:perspective(900px) rotateX(-1deg) rotateY(4deg)}}
-@media (max-width:639px){
-  .card.nt-wide{grid-column:1 / -1}
-}
+/* En celular la tarjeta no se agranda al tocarla: las notas salen en su mismo lugar */
 @media (prefers-reduced-motion:reduce){
   .vial.nt .nt-sc{transition:none;animation:none!important}
   .vial.nt .nt-l,.vial.nt .nt-r,.vial.nt .nt-chip,.vial.nt .nt-pill{transition:opacity .2s ease!important;transform:none!important}
