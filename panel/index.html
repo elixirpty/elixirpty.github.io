@@ -1208,12 +1208,17 @@ function catList() {
   COL_CATS.forEach(([cat, titulo]) => {
     const todos = S.perfumes.filter(p => p.tipo === cat).length, aqui = ps.filter(p => p.tipo === cat);
     if (q && !aqui.length) return;
-    h += '<details class="fold" style="margin-bottom:10px"' + (aqui.length ? ' open' : '') + '><summary><span>' + esc(titulo) + '</span><span class="code">' + (todos ? todos + (todos === 1 ? ' perfume' : ' perfumes') : 'Próximamente') + '</span></summary><div class="stack">';
+    const kc = 'c:' + cat, abiertaC = q ? aqui.length > 0 : !!(S.catOpen && S.catOpen[kc]);
+    h += '<details class="fold catfold" data-fold="' + esc(kc) + '" style="margin-bottom:10px"' + (abiertaC ? ' open' : '') + '><summary><span>' + esc(titulo) + '</span><span class="code">' + (todos ? todos + (todos === 1 ? ' perfume' : ' perfumes') : 'Próximamente') + '</span></summary><div class="stack">';
     COL_GENS.forEach(([gen, gtit]) => {
       const lista = aqui.filter(p => p.genero === gen).sort(orden);
       if (q && !lista.length) return;
-      h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:14px">' + esc(gtit) + ' <span class="code">' + lista.length + '</span></b><button class="btn ghost small" type="button" data-act="newPerfume" data-tipo="' + esc(cat) + '" data-genero="' + esc(gen) + '">' + ic('plus') + 'Agregar</button></div>'
-        + (lista.length ? '<div class="card flat">' + lista.map(filaPerfume).join('') + '</div>' : '<div style="color:var(--muted);font-size:13px;margin-top:-4px">Aún no hay perfumes aquí. En la página se ve “Próximamente”.</div>');
+      // Pestaña plegable por género (Hombres / Mujeres): se abre y se cierra tocándola; recuerda si la dejaste abierta
+      const kg = 'g:' + cat + ':' + gen, abiertaG = q ? lista.length > 0 : !!(S.catOpen && S.catOpen[kg]);
+      h += '<details class="fold genfold" data-fold="' + esc(kg) + '"' + (abiertaG ? ' open' : '') + '><summary><span>' + esc(gtit) + '</span><span class="code">' + lista.length + (lista.length === 1 ? ' perfume' : ' perfumes') + '</span></summary><div class="stack">'
+        + '<div style="display:flex;justify-content:flex-end"><button class="btn ghost small" type="button" data-act="newPerfume" data-tipo="' + esc(cat) + '" data-genero="' + esc(gen) + '">' + ic('plus') + 'Agregar</button></div>'
+        + (lista.length ? '<div class="card flat">' + lista.map(filaPerfume).join('') + '</div>' : '<div style="color:var(--muted);font-size:13px">Aún no hay perfumes aquí. En la página se ve “Próximamente”.</div>')
+        + '</div></details>';
     });
     h += '</div></details>';
   });
@@ -4930,6 +4935,9 @@ document.addEventListener('change', e => {
   }
 });
 
+/* Catálogo: recuerda qué pestañas (categoría y Hombres/Mujeres) dejaste abiertas */
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.dataset || !d.dataset.fold) return; S.catOpen = S.catOpen || {}; S.catOpen[d.dataset.fold] = d.open; }, true);
+(function () { const st = document.createElement('style'); st.textContent = 'details.genfold{background:var(--surface)}details.genfold>summary{font-size:14px}details.genfold>summary::after,details.catfold>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--accent);border-bottom:2px solid var(--accent);transform:rotate(45deg);margin-left:10px;transition:transform .2s;flex:none}details.genfold[open]>summary::after,details.catfold[open]>summary::after{transform:rotate(-135deg)}details.catfold>summary .code,details.genfold>summary .code{margin-left:auto}'; document.head.appendChild(st); })();
 /* ---- arranque ---- */
 async function init() {
   S.boot = true; render();
