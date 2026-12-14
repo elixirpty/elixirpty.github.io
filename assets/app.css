@@ -57,7 +57,7 @@ button,input,select,textarea{font-family:inherit}
 .search{flex:1 1 180px;max-width:320px}
 
 /* Formularios */
-input[type=text],input[type=email],input[type=search],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px;line-height:1.3}
+input[type=text],input[type=email],input[type=tel],input[type=search],input[type=date],input[type=time],select,textarea{width:100%;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:11px 12px;line-height:1.3}
 textarea{resize:vertical}
 .bad{border-color:var(--warn)!important;box-shadow:0 0 0 1px var(--warn)}
 
@@ -259,7 +259,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .soon-box b{font:600 14px var(--display);letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
 .soon-box p{margin:0;max-width:34ch;color:var(--muted);line-height:1.5}
 .soon-box .avisa{grid-column:auto;width:100%;max-width:320px}
-input[type=text],input[type=email],input[type=search],input[type=date],input[type=time],select,textarea{background:#14110d;border:1px solid rgba(212,150,42,.3);color:var(--ink)}
+input[type=text],input[type=email],input[type=tel],input[type=search],input[type=date],input[type=time],select,textarea{background:#14110d;border:1px solid rgba(212,150,42,.3);color:var(--ink)}
 input::placeholder,textarea::placeholder{color:#7d7568}
 input:focus,select:focus,textarea:focus{outline:0;border-color:var(--gold);box-shadow:0 0 0 3px rgba(224,163,58,.18)}
 input[type=date],input[type=time]{color-scheme:dark}

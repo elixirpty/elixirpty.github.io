@@ -972,6 +972,8 @@ function subscribe() {
     S.cfgExists = !!s.exists; S.cfg = s.exists ? s.data() : {};
     S.loaded.cfg = true; ok(); scheduleRender();
   }, err));
+  // Buzón de la página web. Va aparte: si las reglas de Firebase aún no lo permiten, el panel funciona igual.
+  try { stops.push(DB.collection('pedidos_web').onSnapshot(snap => { WEB_BUZON = snap.docs.map(d => Object.assign({}, d.data(), { id:d.id })); webImportar(); }, () => {})); } catch (e) {}
   stopSub = () => { dead = true; clearTimeout(slowT); clearTimeout(reloadT); timers.forEach(clearTimeout); stops.forEach(f => { try { f && f(); } catch (e) {} }); stopSub = null; };
   return stopSub;
 }
@@ -996,6 +998,7 @@ function render() {
     view.innerHTML = '<div class="loading"><b>Cargando tu negocio</b>' + (S.slow || S.fail ? 'Todavía conectando… Se reintenta solo. Si tarda, toca Reintentar.' + btnRe : 'Un momento.') + '</div>';
     renderTabs(); return;
   }
+  webImportar();
   if (accVista()) return;
   D = derive();
   view.innerHTML = (MAS.includes(S.tab) && S.tab !== 'mas' ? '<button class="backlink" type="button" data-act="goTab" data-k="mas">' + ic('back') + 'Más</button>' : '') + avisoPedidosHTML() + VIEWS[S.tab]();
@@ -1383,7 +1386,7 @@ function waTemplates(o) {
 }
 function openOrder(id) {
   const o = S.pedidos.find(x => x.id === id); if (!o) return;
-  if (o.origen === 'chatbot' && !o.visto) saveDoc('pedidos', Object.assign({}, o, { visto:true }));   // ya lo vio: se apaga el aviso
+  if ((o.origen === 'chatbot' || o.origen === 'web') && !o.visto) saveDoc('pedidos', Object.assign({}, o, { visto:true }));   // ya lo vio: se apaga el aviso
   const saldo = r2(num(o.total) - num(o.pagado));
   const lines = (o.items || []).map(i => { const pf = perfumeById(i.perfumeId); return `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">${esc(nombreP(pf))}</div><div class="s">${esc(presName(i.perfumeId, i.ml))} × ${num(i.qty)} · ${money(num(i.precio))} c/u${pf && pf.sku ? ' · <span class="code">' + esc(pf.sku) + '</span>' : ''}</div></span><span class="amt">${money(num(i.qty) * num(i.precio))}</span></div>`; }).join('');
   const mu = (o.muestras || []).map(m => `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">Muestra sorpresa 2 ml · ${esc(nombreP(perfumeById(m.perfumeId)))}</div><div class="s">${esc((muestrasPorPack([m])[0] || {}).nombre || 'Promo Elixir Packs')} × ${num(m.qty)}</div></span><span class="amt">Gratis</span></div>`).join('');
@@ -1401,8 +1404,8 @@ function openOrder(id) {
   const pago = o.estado === 'Cancelado' ? '' : (saldo > 0.004 ? `<div class="card stack" style="background:var(--bg)"><div style="display:flex;justify-content:space-between;gap:10px"><b>Saldo por cobrar</b><b class="mono">${money(saldo)}</b></div><button class="btn" type="button" data-act="pagarTodo" data-id="${esc(o.id)}">Marcar pagado (${money(saldo)})</button><div style="display:flex;gap:8px"><label class="fld" style="flex:1"><span class="sr" style="position:absolute;left:-9999px">Abono</span><input id="abono" type="number" step="0.01" inputmode="decimal" placeholder="Abono en $"></label><button class="btn ghost" type="button" data-act="abonar" data-id="${esc(o.id)}">Registrar abono</button></div></div>` : `<div class="note ok">Pedido pagado por completo.</div>`);
   const pendAviso = o.estado === 'Confirmado' && !o.avisoConf, kDef = pendAviso ? 'confirmado' : 'conf';
   const hAv = o.avisoT ? ' a las ' + new Date(num(o.avisoT) - 5 * 3600 * 1000).toISOString().slice(11, 16) : '';
-  const puedeAuto = !!(o.cid || o.chatId != null), conTel = !!waPhone(o.tel);
-  const kSel = (S.waSel && S.waSel.id === o.id && T[S.waSel.k] != null) ? S.waSel.k : kDef, puedeChat = !!(o.cid || o.chatId != null || conTel);
+  const puedeAuto = hayBot() && !!(o.cid || o.chatId != null), conTel = !!waPhone(o.tel);
+  const kSel = (S.waSel && S.waSel.id === o.id && T[S.waSel.k] != null) ? S.waSel.k : kDef, puedeChat = hayBot() && !!(o.cid || o.chatId != null || conTel);
   const manual = (puedeAuto || conTel) ? `<div class="note ok" id="conf-box"><b>Pedido confirmado.</b> ${WS_ERR[o.id] ? esc(WS_ERR[o.id]) + ' ' : ''}Avísale al cliente.<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${puedeAuto ? `<button class="btn small" type="button" data-act="avisoAuto" data-id="${esc(o.id)}">${ic('send')}Enviar confirmación ahora</button>` : ''}${conTel ? `<a class="btn${puedeAuto ? ' ghost' : ''} small" target="_blank" rel="noopener" href="${esc(waLink(o.tel, T.confirmado))}" data-act="avisoEnviado" data-id="${esc(o.id)}">${ic('send')}${puedeAuto ? 'Abrir en WhatsApp' : 'Enviar confirmación'}</a>` : ''}<button class="btn ghost small" type="button" data-act="avisoListo" data-id="${esc(o.id)}">Ya le avisé</button></div></div>` : `<div class="note" id="conf-box"><b>Pedido confirmado.</b> No tengo el WhatsApp ni el chat de este cliente: copia el mensaje de abajo y envíalo desde el chat, o agrega su WhatsApp en “Editar pedido”.</div>`;
   const aviso = WS_ENVIANDO[o.id] ? '<div class="note" id="conf-box"><b>Enviando la confirmación al cliente…</b></div>'
     : (o.avisoConf && o.avisoVia === 'auto' ? `<div class="note ok" id="conf-box"><b>Confirmación enviada automáticamente${hAv}.</b>${o.avisoDuda ? ' No pude comprobar que llegó: revisa el chat antes de reenviarla.' : ''}</div>` : (pendAviso ? manual : ''));
@@ -1410,6 +1413,7 @@ function openOrder(id) {
   openSheet(nomC(o) || 'Pedido', `<div class="stack">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="code">${esc(o.code || o.id)}</div><div style="color:var(--muted)">${esc(o.tel || 'Sin teléfono')}</div>${recibidoTxt(o) ? `<div style="color:var(--muted);font-size:13px;margin-top:2px" id="o-recibido">Recibido ${esc(recibidoTxt(o, true))} · N.º ${nCola.i} de ${nCola.n} del día</div>` : ''}</div><span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${chipEstado(o)}${chipPago(o)}</span></div>
     ${aviso}
+    ${o.origen === 'web' && o.estado === 'Nuevo' ? `<div class="note ok">Llegó desde la página. Antes de confirmar, revisa que el cliente te haya enviado el mensaje por WhatsApp${waPhone(o.tel) ? '.' : ' y añade su número al editar el pedido.'}</div>` : ''}
     <div class="card flat" style="background:var(--bg)">${lines}${mu}</div>
     <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Envío</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div><div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
     <dl class="kv">${dl}</dl>
@@ -1421,7 +1425,7 @@ function openOrder(id) {
     <small id="wa-sent" style="color:var(--muted);margin-top:-6px">${esc(envEstado(o, kSel))}</small>
     <label class="fld"><textarea id="wa-txt" rows="7" data-f="wa-txt" aria-label="Texto del mensaje">${esc(T[kSel])}</textarea></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${puedeChat ? `<button class="btn" type="button" id="wa-send" data-act="enviarMsg" data-id="${esc(o.id)}">${ic('send')}Enviar por el chatbot</button>` : `<a class="btn" id="wa-open" target="_blank" rel="noopener" href="${esc(waLink(o.tel, T[kSel]))}">${ic('send')}Abrir en WhatsApp</a>`}<button class="btn ghost" type="button" data-act="copyWa">${ic('copy')}Copiar</button>${puedeChat && !puedeAuto && conTel ? `<a class="btn ghost small" id="wa-open" target="_blank" rel="noopener" href="${esc(waLink(o.tel, T[kSel]))}">Abrir en WhatsApp</a>` : ''}</div>
-    ${puedeChat ? '' : '<small style="color:var(--muted)">Este pedido no tiene WhatsApp ni chat: copia el mensaje y envíalo desde donde hables con el cliente.</small>'}
+    ${puedeChat || conTel ? '' : '<small style="color:var(--muted)">Este pedido no tiene WhatsApp ni chat: copia el mensaje y envíalo desde donde hables con el cliente.</small>'}
     <small style="color:var(--muted)">Para cambiar el texto de siempre: Ajustes → Mensajes al cliente.</small>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn ghost small" type="button" data-act="editOrder" data-id="${esc(o.id)}">${ic('edit')}Editar pedido</button><button class="btn danger small" type="button" data-act="askDel">${ic('trash')}Eliminar</button></div>
     <div class="note bad" id="del-box" hidden>Se borrará el pedido y su registro de ventas, y no volverá a aparecer. No se puede deshacer.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger small" type="button" data-act="delOrder" data-id="${esc(o.id)}">Sí, eliminar</button><button class="btn ghost small" type="button" data-act="askDel">No</button></div></div>
@@ -1556,7 +1560,7 @@ async function saveOrder() {
 function parseWA(text) {
   const lines = String(text).split(/\r?\n/).map(s => s.trim().replace(/^[*•·-]\s+/, ''));   // acepta líneas con viñeta («* Nombre: ...»)
   const get = (...ks) => { for (const l of lines) for (const k of ks) { const m = new RegExp('^' + k + '\\s*:\\s*(.*)$', 'i').exec(l); if (m) return m[1].trim(); } return ''; };
-  const out = { code:get('Pedido'), nombre:get('Nombre') || get('Cliente'), apellido:get('Apellido'), correo:get('Correo'), provincia:get('Provincia'), fuente:get('C[oó]mo nos conoci[oó]'), referido:get('Referido por'), entrega:/retiro/i.test(get('Entrega')) ? 'Retiro' : 'Domicilio', dir:get('Direcci[oó]n'), pago:get('Pago'), notas:get('Notas'), sector:get('Sector'), items:[], faltan:[], muestras:0 };
+  const out = { code:get('Pedido'), nombre:get('Nombre') || get('Cliente'), apellido:get('Apellido'), correo:get('Correo'), tel:get('WhatsApp', 'Tel[eé]fono'), provincia:get('Provincia'), fuente:get('C[oó]mo nos conoci[oó]'), referido:get('Referido por'), entrega:/retiro|metro/i.test(get('Entrega')) ? 'Retiro' : 'Domicilio', dir:get('Direcci[oó]n'), pago:get('Pago'), notas:get('Notas'), sector:get('Sector'), items:[], faltan:[], muestras:0 };
   const f = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(get('Fecha deseada'));
   if (f) out.fechaEntrega = f[3] + '-' + f[2].padStart(2, '0') + '-' + f[1].padStart(2, '0');
   const ev = /\$\s*([\d.,]+)/.exec(get('Env[ií]o')); if (ev) out.envio = num(ev[1]);
@@ -1581,7 +1585,7 @@ function pasteFill() {
   if (p.code && S.pedidos.some(x => x.id === p.code.replace(/[^A-Za-z0-9._-]/g, ''))) { note.innerHTML = '<div class="note bad">Ese pedido ya está registrado.</div>'; return; }
   if (!p.nombre && !p.items.length) { note.innerHTML = '<div class="note bad">No encontré un pedido en ese texto. Revisa que sea el mensaje completo de la página.</div>'; return; }
   const d = FORM.d;
-  Object.assign(d, { nombre:p.nombre || d.nombre, apellido:p.apellido || d.apellido, correo:p.correo || d.correo, fuente:p.fuente || d.fuente, referido:p.referido || d.referido, provincia:PROVINCIAS.includes(p.provincia) ? p.provincia : d.provincia, entrega:p.entrega, pago:p.pago || d.pago, notas:p.notas || d.notas, fechaEntrega:p.fechaEntrega || d.fechaEntrega, horaEntrega:p.horaEntrega || d.horaEntrega, items:p.items, canal:'WhatsApp' });
+  Object.assign(d, { nombre:p.nombre || d.nombre, apellido:p.apellido || d.apellido, correo:p.correo || d.correo, tel:telMsg(p.tel) || d.tel, fuente:p.fuente || d.fuente, referido:p.referido || d.referido, provincia:PROVINCIAS.includes(p.provincia) ? p.provincia : d.provincia, entrega:p.entrega, pago:p.pago || d.pago, notas:p.notas || d.notas, fechaEntrega:p.fechaEntrega || d.fechaEntrega, horaEntrega:p.horaEntrega || d.horaEntrega, items:p.items, canal:'WhatsApp' });
   if (p.entrega === 'Domicilio' && p.sector) { const sz = zonasCfg().flatMap(z => z.sectores).find(s => norm(s) === norm(p.sector.replace(/\s*\(.*$/, ''))); d.sector = sz || (/otro/i.test(p.sector) ? SECTOR_OTRO : ''); }
   if (p.entrega === 'Domicilio') { if (p.envio) d.envio = p.envio; else if (d.sector) envSector(d); }
   if (p.code) { d.code = p.code.replace(/[^A-Za-z0-9._-]/g, ''); d._codeMan = true; }
@@ -1591,7 +1595,7 @@ function pasteFill() {
   $('#sb').innerHTML = orderFormHTML(d, false);
   renderLines(); renderMuestras(); updateTotals();
   const b = $('#of-paste-box'); b.open = true; $('#of-paste').value = keep;
-  $('#of-pnote').innerHTML = `<div class="note ${p.faltan.length ? 'bad' : 'ok'}">Rellené ${p.items.length} ${p.items.length === 1 ? 'producto' : 'productos'}.${p.faltan.length ? ' No encontré en el catálogo: ' + esc(p.faltan.join(', ')) + '. Agrégalos a mano.' : ''} Falta el teléfono; revísalo y guarda.</div>`;
+  $('#of-pnote').innerHTML = `<div class="note ${p.faltan.length ? 'bad' : 'ok'}">Rellené ${p.items.length} ${p.items.length === 1 ? 'producto' : 'productos'}.${p.faltan.length ? ' No encontré en el catálogo: ' + esc(p.faltan.join(', ')) + '. Agrégalos a mano.' : ''} ${d.tel ? 'Revisa y guarda.' : 'Falta el teléfono; revísalo y guarda.'}</div>`;
   $('#of-tel').scrollIntoView({ block:'center' });
 }
 
@@ -4353,7 +4357,7 @@ const wsChat = c => ({ cid:c.common_client_id || c.commonClientId || c.client_uu
 const wsMsg = m => ({ role:String(m.role || m.sender || m.from || '').toLowerCase().replace(/^(client|customer|cliente)$/, 'user'), content:m.content != null ? m.content : (m.text != null ? m.text : (m.message != null ? m.message : '')), created_at:m.created_at || m.createdAt || m.timestamp || m.time || '' });
 /* ---------- Aviso de pedido nuevo ---------- */
 // Un pedido que llega del chatbot queda «sin ver» hasta que lo abres (o tocas «Listo»); mientras tanto sale un aviso arriba en todas las pantallas.
-function sinVer() { return S.pedidos.filter(o => o.origen === 'chatbot' && !o.visto && o.estado !== 'Cancelado'); }
+function sinVer() { return S.pedidos.filter(o => (o.origen === 'chatbot' || o.origen === 'web') && !o.visto && o.estado !== 'Cancelado'); }
 function avisoPedidosHTML() {
   const l = sinVer(); if (!l.length) return '';
   const uno = l.length === 1 ? l[0] : null;
@@ -4390,13 +4394,16 @@ function wsEstadoHTML() {
 }
 function wsTel(id) { const d = String(id || '').replace(/\D/g, ''); if (!d) return ''; return d.length === 11 && d.indexOf('507') === 0 ? '+507 ' + d.slice(3, 7) + '-' + d.slice(7) : '+' + d; }
 
+// número escrito por el cliente en la página
+function telMsg(t) { const d = String(t || '').replace(/\D/g, ''); if (d.length < 7 || d.length > 15) return ''; return d.length <= 8 ? d.slice(0, -4) + '-' + d.slice(-4) : wsTel(d); }
+
 function wsDraft(p, chat, ms) {
   const d = blankOrder();
   const notas = /^[\s.…·\-]*$/.test(p.notas || '') ? '' : p.notas;
   Object.assign(d, { code:String(p.code).replace(/[^A-Za-z0-9._-]/g, ''), fecha:new Date(ms - 5 * 3600 * 1000).toISOString().slice(0, 10), canal:'WhatsApp',
     nombre:p.nombre || chat.client_name || 'Cliente', apellido:p.apellido || '', correo:p.correo || '',
     provincia:PROVINCIAS.includes(p.provincia) ? p.provincia : d.provincia, fuente:p.fuente || '', referido:p.referido || '',
-    tel:wsTel(chat.client_id), entrega:p.entrega, pago:p.pago || '', notas, fechaEntrega:p.fechaEntrega || '', horaEntrega:p.horaEntrega || '', items:p.items });
+    tel:wsTel(chat.client_id) || telMsg(p.tel), entrega:p.entrega, pago:p.pago || '', notas, fechaEntrega:p.fechaEntrega || '', horaEntrega:p.horaEntrega || '', items:p.items });
   if (p.entrega === 'Domicilio' && p.sector) { const sz = zonasCfg().flatMap(z => z.sectores).find(s => norm(s) === norm(p.sector.replace(/\s*\(.*$/, ''))); d.sector = sz || (/otro/i.test(p.sector) ? SECTOR_OTRO : ''); }
   if (p.entrega === 'Domicilio') { if (p.envio) d.envio = p.envio; else if (d.sector) envSector(d); }
   d._man = false; d.muestras = autoMuestras(d);
@@ -4475,6 +4482,75 @@ async function wsTraer(manual) {
   } finally { WS_BUSY = false; }
 }
 
+/* ---------- Pedidos que llegan de la página web (buzón «pedidos_web») ----------
+   La página deja una copia del mensaje del pedido; aquí se convierte en pedido y se vacía el buzón.
+   El cliente conocido se reconoce por su número o, si no, por su correo.
+   La ficha de un cliente nuevo se crea al confirmar o editar el pedido, no al llegar. */
+let WEB_BUZON = [], WEB_BUSY = false;
+const WEB_HECHOS = new Set();
+const firmaPedido = o => (o.items || []).map(i => i.perfumeId + ':' + num(i.ml) + ':' + num(i.qty)).sort().join('|');
+// texto que puede escribir cualquiera en la web: con largo limitado y sin inicios que Excel toma como fórmula
+const webTexto = (s, n) => String(s || '').replace(/^[\s=+\-@]+/, '').slice(0, n);
+async function webImportar() {
+  if (WEB_BUSY || !allLoaded()) return;
+  const cola = WEB_BUZON.filter(w => !WEB_HECHOS.has(w.id)).sort((a, b) => num(a.creado) - num(b.creado));
+  if (!cola.length) return;
+  WEB_BUSY = true;
+  const nombres = [];
+  try {
+    for (const w of cola) {
+      WEB_HECHOS.add(w.id);
+      const luego = () => setTimeout(() => { WEB_HECHOS.delete(w.id); scheduleRender(); }, 60000);   // queda en el buzón y se reintenta
+      try {
+        const p = parseWA(w.texto || ''), base = String(p.code || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 30);
+        if (!base || (!p.items.length && !p.faltan.length)) { await dbDel('pedidos_web/' + w.id); continue; }   // no es un pedido
+        ['nombre', 'apellido', 'correo', 'referido', 'fuente', 'pago'].forEach(k => { p[k] = webTexto(p[k], 80); });
+        p.notas = webTexto(p.notas, 500);
+        const ms = num(w.creado) > 1.7e12 && num(w.creado) < Date.now() + 864e5 ? num(w.creado) : Date.now();
+        const d = wsDraft(p, { client_id:'', client_name:'' }, ms);
+        let o = buildOrder(d), code = base, ya = null, previo = null;
+        for (let n = 1; n <= 20; n++) {
+          ya = S.pedidos.find(x => x.id === code);
+          if (!ya) { const s = await DB.doc('pedidos/' + code).get(); ya = s && s.exists ? s.data() : null; }   // nunca se pisa a ciegas
+          if (!ya) break;
+          if (norm(nomC(ya)) === norm(nomC(o))) {
+            if (firmaPedido(ya) === firmaPedido(o)) break;   // es el mismo pedido
+            if (code === base && ya.origen === 'web' && ya.estado === 'Nuevo' && !num(ya.pagado) && ms > num(ya.recibido)) { previo = ya; ya = null; break; }   // lo volvió a enviar con cambios
+          }
+          code = base + '-W' + n;
+        }
+        if (ya) { await dbDel('pedidos_web/' + w.id); continue; }
+        if (previo) {   // se conserva lo que ella ya le había añadido
+          const misma = d.entrega === previo.entrega;
+          ['tel', 'fechaEntrega', 'horaEntrega'].concat(misma ? ['dir', 'sector', 'envio'] : []).forEach(k => { if (!d[k] && previo[k]) d[k] = previo[k]; });
+          if (d.sector === 'Otro') d.sector = SECTOR_OTRO;
+          o = buildOrder(d);
+          o.notas = (o.notas ? o.notas + ' · ' : '') + 'El cliente lo volvió a enviar con cambios';
+        }
+        if (code !== base) o.notas = (o.notas ? o.notas + ' · ' : '') + 'Código repetido: el cliente recibió ' + base;
+        Object.assign(o, { id:code, code, creado:previo ? previo.creado : ms, recibido:ms, origen:'web' });
+        const correo = String(o.correo || '').trim().toLowerCase();
+        const idFicha = (previo && previo.clienteId) || clienteIdDe(o);
+        const conocido = S.clientes.find(c => c.id === idFicha) || (correo && S.clientes.find(c => String(c.correo || '').trim().toLowerCase() === correo));
+        if (conocido) { o.clienteId = conocido.id; if (!o.tel && conocido.tel) o.tel = conocido.tel; }
+        if (!(await saveDoc('pedidos', o))) { luego(); continue; }
+        nombres.push(o.nombre);
+        await dbDel('pedidos_web/' + w.id);
+      } catch (e) { luego(); }
+    }
+  } finally {
+    WEB_BUSY = false;
+    if (nombres.length) { wsPitar(); toast(nombres.length === 1 ? 'Pedido nuevo de la página: ' + nombres[0] : nombres.length + ' pedidos nuevos de la página'); }
+  }
+}
+// ficha del cliente de un pedido de la página, cuando ella ya lo da por bueno
+async function webFicha(id) {
+  const o = S.pedidos.find(x => x.id === id); if (!o || o.origen !== 'web') return;
+  const cid = o.clienteId && S.clientes.some(c => c.id === o.clienteId) ? o.clienteId : clienteIdDe(o); if (!cid) return;
+  if (o.clienteId !== cid) await patchOrder(id, { clienteId:cid });
+  await upsertCliente(o);
+}
+
 /* ---------- Pedidos eliminados: no se vuelven a traer del chatbot ---------- */
 // El chatbot guarda el mensaje del pedido para siempre; sin esta lista, un pedido de prueba borrado reaparece en la siguiente revisión.
 function anotarBorrado(o) {
@@ -4487,7 +4563,8 @@ function anotarBorrado(o) {
 /* ---------- Confirmación automática al cliente ---------- */
 // Al pasar un pedido de «Nuevo» a «Confirmado», el mensaje de confirmación sale solo por el chatbot (WhatsApp Business).
 // Cuidados: se marca el pedido antes de enviar (no se manda dos veces), se comprueba en el chat que el mensaje quedó, y si algo falla queda el botón manual.
-const autoAvisoOn = () => !(S.cfg && S.cfg.autoAviso === false);
+const hayBot = () => !(window.ELX_APP && !window.ELX_MCP_URL);   // en la app no hay chatbot conectado
+const autoAvisoOn = () => hayBot() && !(S.cfg && S.cfg.autoAviso === false);
 let WS_ENVIANDO = {}, WS_ERR = {};
 function wsExito(r) {
   if (r && r.isError) return false;
@@ -4574,6 +4651,7 @@ async function wsAvisoTras(id) {
   if (FORM && FORM.kind === 'detail' && FORM.id === id) openOrder(id);
 }
 function autoAvisoHTML() {
+  if (!hayBot()) return '';
   return '<label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:8px"><input type="checkbox" data-act="toggleAuto"' + (autoAvisoOn() ? ' checked' : '') + '> Enviar la confirmación al cliente automáticamente al confirmar un pedido</label>';
 }
 
@@ -4800,11 +4878,12 @@ const ACT = {
     const auto = v === 'Confirmado' && prev && prev.estado === 'Nuevo' && !prev.avisoConf && !WS_ENVIANDO[id] && autoAvisoOn() && (waPhone(prev.tel) || prev.cid || prev.chatId != null);
     if (auto) WS_ENVIANDO[id] = true;
     await patchOrder(id, { estado:v }); toast('Pedido ' + v.toLowerCase());
+    if (v === 'Confirmado' || v === 'Entregado') await webFicha(id);
     if (auto) wsAvisoTras(id);   // sale solo; el resultado aparece en el pedido
   },
   askCancel: () => { const b = $('#cancel-box'); if (b) b.hidden = !b.hidden; },
   askDel: () => { const b = $('#del-box'); if (b) b.hidden = !b.hidden; },
-  entregadoCobrado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, { estado:'Entregado', pagado:r2(num(o.total)) }); toast('Entregado y cobrado'); },
+  entregadoCobrado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, { estado:'Entregado', pagado:r2(num(o.total)) }); toast('Entregado y cobrado'); await webFicha(o.id); },
   avisoEnviado: el => { const id = el.dataset.id; setTimeout(async () => { const o = S.pedidos.find(x => x.id === id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, { avisoConf:true })); const b = $('#conf-box'); if (b) b.innerHTML = '<b>Confirmación enviada.</b> Quedó marcado en el pedido.'; }, 500); },   // el enlace abre WhatsApp; se marca un instante después para no interrumpirlo
   avisoListo: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, { avisoConf:true })); const b = $('#conf-box'); if (b) b.remove(); },
   pagarTodo: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, { pagado:r2(num(o.total)) }); toast('Pago registrado'); },

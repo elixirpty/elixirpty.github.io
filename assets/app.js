@@ -152,6 +152,7 @@ function buildMessage(st){
   L.push('* Pedido: ' + (st.code || '(se asigna al enviar)'), '');
   L.push('* Nombre: ' + (f.nombre.trim() || '-'));
   L.push('* Apellido: ' + (f.apellido.trim() || '-'));
+  L.push('* WhatsApp: ' + (f.tel.trim() || '-'));
   L.push('* Provincia: ' + (f.prov || PROVINCIAS[0]));
   if(f.correo.trim()) L.push('* Correo: ' + f.correo.trim());
   if(f.fuente) L.push('* Cómo nos conoció: ' + f.fuente);
@@ -177,6 +178,9 @@ function validate(st){
   if(!cartItems(st.cart).length) e.push(['', 'Agrega al menos un producto.', 'productos']);
   if(!f.nombre.trim()) e.push(['f-nombre', 'Escribe tu nombre.', 'nombre']);
   if(!f.apellido.trim()) e.push(['f-apellido', 'Escribe tu apellido.', 'apellido']);
+  const digitos = f.tel.replace(/\D/g, '').length;
+  if(!f.tel.trim()) e.push(['f-tel', 'Escribe tu número de WhatsApp.', 'WhatsApp']);
+  else if(digitos < 8 || digitos > 15) e.push(['f-tel', 'Revisa tu número de WhatsApp.', 'WhatsApp']);
   if(!f.correo.trim()) e.push(['f-correo', 'Escribe tu correo.', 'correo']);
   else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.correo.trim())) e.push(['f-correo', 'Revisa tu correo.', 'correo']);
   if(!f.pago) e.push(['f-pago', 'Elige tu método de pago.', 'método de pago']);
@@ -220,7 +224,7 @@ const FUENTES = ['Instagram', 'Facebook', 'TikTok', 'Página web', 'WhatsApp', '
 const F_REC = 'Recomendación de un amigo';   // las 10 provincias de Panamá
 const state = {
   cart: LS.get('elx_cart') || {},
-  form: Object.assign({ nombre:'', apellido:'', correo:'', prov:'Panamá', fuente:'', referido:'', entrega:'Domicilio', pago:'', notas:'' }, LS.get('elx_form') || {}),
+  form: Object.assign({ nombre:'', apellido:'', tel:'', correo:'', prov:'Panamá', fuente:'', referido:'', entrega:'Domicilio', pago:'', notas:'' }, LS.get('elx_form') || {}),
   code: LS.get('elx_code') || '',
   sel: {}, tipo: 'Todos', gen: 'Todos', q: '', promoSel: null
 };
@@ -342,6 +346,10 @@ const SHELL = {
             <label for="f-apellido">Apellido</label>
             <input id="f-apellido" type="text" autocomplete="family-name" placeholder="Tu apellido">
           </div>
+        </div>
+        <div class="field">
+          <label for="f-tel">WhatsApp</label>
+          <input id="f-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="6123-4567" required aria-required="true">
         </div>
         <div class="field">
           <label for="f-prov">Provincia</label>
@@ -616,7 +624,7 @@ function updateSend(){
 }
 function syncForm(){
   const f = state.form;
-  $('#f-nombre').value = f.nombre; $('#f-apellido').value = f.apellido; $('#f-correo').value = f.correo; if(!PROVINCIAS.includes(f.prov)) f.prov = 'Panamá'; $('#f-prov').value = f.prov; $('#f-fuente').value = f.fuente || ''; $('#f-referido').value = f.referido; $('#ref-box').hidden = f.fuente !== F_REC;
+  $('#f-nombre').value = f.nombre; $('#f-apellido').value = f.apellido; $('#f-tel').value = f.tel; $('#f-correo').value = f.correo; if(!PROVINCIAS.includes(f.prov)) f.prov = 'Panamá'; $('#f-prov').value = f.prov; $('#f-fuente').value = f.fuente || ''; $('#f-referido').value = f.referido; $('#ref-box').hidden = f.fuente !== F_REC;
   $('#f-pago').value = f.pago; $('#f-notas').value = f.notas;
   $('#e-dom').checked = f.entrega === 'Domicilio'; $('#e-ret').checked = f.entrega === 'Estación del Metro';
 }
@@ -672,7 +680,7 @@ $('#lines').addEventListener('click', e => {
   saveCart(); renderCart();
 });
 
-const FIELDS = { 'f-nombre':'nombre', 'f-apellido':'apellido', 'f-correo':'correo', 'f-prov':'prov', 'f-fuente':'fuente', 'f-referido':'referido', 'f-pago':'pago', 'f-notas':'notas' };
+const FIELDS = { 'f-nombre':'nombre', 'f-apellido':'apellido', 'f-tel':'tel', 'f-correo':'correo', 'f-prov':'prov', 'f-fuente':'fuente', 'f-referido':'referido', 'f-pago':'pago', 'f-notas':'notas' };
 $('#form').addEventListener('input', e => {
   const k = FIELDS[e.target.id];
   if(k){ state.form[k] = e.target.value; e.target.classList.remove('bad'); }
@@ -692,12 +700,25 @@ function terminarEnvio(){
   /* WhatsApp ya empezó a abrirse: un momento después la canasta queda vacía para el siguiente pedido */
   setTimeout(() => { const m = LS.get('elx_sent'); if(m && m.code === state.code) reiniciarPedido(); }, 1200);
 }
+/* Copia del pedido para el panel de control (buzón de Firebase: desde aquí solo se puede escribir, no leer).
+   No bloquea nada: si falla, el pedido sigue llegando por WhatsApp. */
+const BUZON_URL = 'https://firestore.googleapis.com/v1/projects/elixir-control-57fc5/databases/(default)/documents/pedidos_web?key=AIzaSyBg4InVqZIfSi3UO2-7YtW37hDgI1gbJCU';
+let copiaEnviada = '';
+function copiarAlPanel(msg){
+  if(msg === copiaEnviada) return;      /* tocar dos veces no duplica la copia */
+  copiaEnviada = msg;
+  try {
+    fetch(BUZON_URL, { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' },
+      body: JSON.stringify({ fields:{ texto:{ stringValue: msg.slice(0, 3900) }, creado:{ integerValue: String(Date.now()) } } }) })
+      .then(r => { if(!r.ok) copiaEnviada = ''; }).catch(() => { copiaEnviada = ''; });
+  } catch(e) { copiaEnviada = ''; }
+}
 let enviando = false;
 $('#send').addEventListener('click', async e => {
   const errs = validate(state);
   if(errs.length){ e.preventDefault(); showErrors(errs); return; }
   clearErrors();
-  if(state.code){ terminarEnvio(); return; }      /* código ya asignado: el enlace abre WhatsApp tal cual */
+  if(state.code){ copiarAlPanel(buildMessage(state)); terminarEnvio(); return; }      /* código ya asignado: el enlace abre WhatsApp tal cual */
   e.preventDefault();
   if(enviando) return;
   enviando = true;
@@ -709,6 +730,7 @@ $('#send').addEventListener('click', async e => {
   btn.textContent = txt; btn.removeAttribute('aria-busy');
   enviando = false;
   const url = btn.href;
+  copiarAlPanel(buildMessage(state));
   terminarEnvio();
   const w = window.open(url, '_blank');
   if(w){ try { w.opener = null; } catch(e) {} } else { window.location.href = url; }   /* si el navegador bloquea la ventana, se abre en esta misma */
