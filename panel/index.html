@@ -492,6 +492,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+window.elxToken = async () => (auth.currentUser ? auth.currentUser.getIdToken() : null);
 let fs;
 try { fs = initializeFirestore(app, { ignoreUndefinedProperties:true, experimentalAutoDetectLongPolling:true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
 catch (e) { fs = initializeFirestore(app, { ignoreUndefinedProperties:true, experimentalAutoDetectLongPolling:true }); }
@@ -2015,6 +2016,29 @@ function textoAResenas(t) {
 }
 const temaActual = () => document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 function aplicarTema(t) { document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('elx_tema', t); } catch (e) {} }
+/* ---------------- Avisos en este teléfono (pedidos nuevos de la página) ---------------- */
+const AVISOS_URL = 'https://elixir-avisos.elixirdecantspty.workers.dev';   // dirección del servicio de avisos en Cloudflare
+function avisosHTML() {
+  if (!AVISOS_URL) return '';
+  return `<h3>Avisos en este teléfono</h3><small style="color:var(--muted);margin-top:-8px">Suena cuando entra un pedido desde la página, aunque el panel esté cerrado.</small>
+    <button class="btn line small" type="button" data-act="activarAvisos" style="align-self:flex-start">${ic('bell')}Activar y probar avisos</button>`;
+}
+async function activarAvisos() {
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return toast('Este navegador no permite avisos. Abre el panel en Chrome o desde la app instalada.');
+  try {
+    if (await Notification.requestPermission() !== 'granted') return toast('Los avisos están bloqueados. Permítelos en las notificaciones del teléfono para esta app.');
+    toast('Activando avisos…');
+    const reg = await navigator.serviceWorker.ready;
+    const { llave } = await (await fetch(AVISOS_URL + '/llave')).json();
+    const anterior = await reg.pushManager.getSubscription(); if (anterior) await anterior.unsubscribe();
+    const clave = Uint8Array.from(atob(llave.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:clave });
+    const r = await fetch(AVISOS_URL + '/suscribir', { method:'POST', headers:{ 'content-type':'application/json', authorization:'Bearer ' + await window.elxToken() }, body:JSON.stringify({ sub }) });
+    const j = await r.json();
+    toast(j.ok ? 'Listo. En unos segundos te llega un aviso de prueba.' : 'No se pudo activar (' + (j.estado || r.status) + '). Inténtalo de nuevo.');
+  } catch (e) { toast('No se pudo activar. Revisa tu conexión e inténtalo de nuevo.'); }
+}
+
 function openSettings() {
   const c = C(); FORM = { kind:'settings' };
   const f = (id, lbl, v, extra) => `<label class="fld"><span>${lbl}</span><input id="${id}" type="number" step="0.01" inputmode="decimal" value="${esc(v)}" ${extra || ''}></label>`;
@@ -2029,6 +2053,7 @@ function openSettings() {
     <h3>Reseñas de clientes</h3><small style="color:var(--muted);margin-top:-8px">Una por línea: Nombre | estrellas (1 a 5) | comentario. Solo reseñas reales de tus clientes. Se muestran hasta 6. Si no hay ninguna, la sección no aparece.</small>
     <label class="fld"><textarea id="st-res" rows="5" placeholder="María P. | 5 | Los decants llegaron perfectos">${esc(resenasATexto(c.resenas))}</textarea></label>
     ${accAjustesHTML()}
+    ${avisosHTML()}
     <h3>Apariencia</h3>
     <label class="fld"><span>Tema de este dispositivo</span><select id="st-tema">${opt('dark', 'Oscuro ELIXIR (negro y dorado)', temaActual() === 'dark')}${opt('light', 'Claro', temaActual() === 'light')}</select></label>
     <h3>Mensajes al cliente</h3>
@@ -4944,7 +4969,7 @@ const ACT = {
   backProv: el => openProveedor(el.dataset.id),
 
   /* negocio */
-  openSettings, saveSettings,
+  openSettings, saveSettings, activarAvisos,
   openIngreso, saveIngreso, openExport,
   exportBackup, doRestore, pickRestore: () => { const i = $('#bk-file'); if (i) i.click(); },
   igUse: el => { const e = $('#' + el.dataset.id); if (e) { e.value = el.dataset.v; ingresoPreview(); } },

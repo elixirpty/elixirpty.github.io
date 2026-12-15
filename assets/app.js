@@ -703,10 +703,12 @@ function terminarEnvio(){
 /* Copia del pedido para el panel de control (buzón de Firebase: desde aquí solo se puede escribir, no leer).
    No bloquea nada: si falla, el pedido sigue llegando por WhatsApp. */
 const BUZON_URL = 'https://firestore.googleapis.com/v1/projects/elixir-control-57fc5/databases/(default)/documents/pedidos_web?key=AIzaSyBg4InVqZIfSi3UO2-7YtW37hDgI1gbJCU';
+const AVISO_URL = 'https://elixir-avisos.elixirdecantspty.workers.dev';   /* servicio que hace sonar el teléfono de la tienda; no recibe datos del pedido */
 let copiaEnviada = '';
 function copiarAlPanel(msg){
   if(msg === copiaEnviada) return;      /* tocar dos veces no duplica la copia */
   copiaEnviada = msg;
+  if(AVISO_URL) fetch(AVISO_URL + '/aviso', { method:'POST', mode:'no-cors', keepalive:true }).catch(() => {});
   try {
     fetch(BUZON_URL, { method:'POST', keepalive:true, headers:{ 'content-type':'application/json' },
       body: JSON.stringify({ fields:{ texto:{ stringValue: msg.slice(0, 3900) }, creado:{ integerValue: String(Date.now()) } } }) })

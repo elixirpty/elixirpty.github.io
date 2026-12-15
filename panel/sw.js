@@ -8,8 +8,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request)));
 });
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data.json(); } catch (x) { d = { title: 'ELIXIR', body: e.data && e.data.text() }; }
-  const n = d.notification || d;
-  e.waitUntil(self.registration.showNotification(n.title || 'ELIXIR Control', { body: n.body || '', icon: '/img/app/icon-192.png', badge: '/img/app/icon-192.png', data: { url: '/panel/' } }));
+  let d = {}; try { d = e.data.json(); } catch (x) {}   // el aviso llega sin contenido
+  e.waitUntil(self.registration.showNotification(d.title || 'Pedido nuevo en ELIXIR', { body: d.body || 'Toca para abrir el panel.', icon: '/img/app/icon-192.png', badge: '/img/app/icon-192.png', tag: 'pedido', renotify: true, data: { url: '/panel/' } }));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then(l => { for (const c of l) if (c.url.includes('/panel/')) return c.focus(); return clients.openWindow('/panel/'); })); });
