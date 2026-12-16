@@ -2116,7 +2116,7 @@ function openSync() {
 }
 /* ================= Clientes ================= */
 const PROVINCIAS = ['Bocas del Toro', 'Coclé', 'Colón', 'Chiriquí', 'Darién', 'Herrera', 'Los Santos', 'Panamá', 'Panamá Oeste', 'Veraguas'];
-const FUENTES = ['Instagram', 'Facebook', 'TikTok', 'Página web', 'WhatsApp', 'Recomendación de un amigo', 'Otro'];   // canal por el que llegó el cliente (igual que en la página)
+const FUENTES = ['Instagram', 'Facebook', 'Marketplace', 'TikTok', 'Página web', 'WhatsApp', 'Recomendación de un amigo', 'Otro'];   // canal por el que llegó el cliente (Marketplace solo en el panel; la página aún no lo ofrece)
 const nomC = o => [o && o.nombre, o && o.apellido].map(x => String(x || '').trim()).filter(Boolean).join(' ');
 function telKey(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length > 8 && d.indexOf('507') === 0) d = d.slice(3); return d.length >= 7 ? d : ''; }
 const slugN = s => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
