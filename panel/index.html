@@ -2353,11 +2353,9 @@ function modeloOptsHtml(marca, sel) {
   if (!marca) return opt('', 'Modelo', true);
   if (marca === OTRA) return opt(OTRA, 'Otro modelo…', true);
   const b = refMarcas().get(norm(marca)), ml = b ? [...b.modelos.values()] : [];
-  const gs = [['Hombre', 'Hombre'], ['Mujer', 'Mujer'], ['', 'Otros']];
-  return opt('', 'Modelo', !sel) + gs.map(([g, l]) => {
-    const l2 = ml.filter(x => (GEN_O.includes(x.genero) ? x.genero : '') === g).sort((a, c) => a.modelo.localeCompare(c.modelo));
-    return l2.length ? '<optgroup label="' + l + '">' + l2.map(x => opt(x.modelo, x.modelo, sel && norm(x.modelo) === norm(sel))).join('') + '</optgroup>' : '';
-  }).join('') + opt(OTRA, 'Otro modelo…', sel === OTRA);
+  /* un solo orden alfabético (A-Z), sin separar por Hombre / Mujer */
+  const l2 = ml.slice().sort((a, c) => a.modelo.localeCompare(c.modelo, 'es', { sensitivity:'base', numeric:true }));
+  return opt('', 'Modelo', !sel) + l2.map(x => opt(x.modelo, x.modelo, sel && norm(x.modelo) === norm(sel))).join('') + opt(OTRA, 'Otro modelo…', sel === OTRA);
 }
 /* valores iniciales de las listas a partir de lo que ya haya guardado */
 function marcaInicial(m) { if (!m) return ''; const b = refMarcas().get(norm(m)); return b ? b.marca : OTRA; }
@@ -2422,7 +2420,7 @@ function provCards() {
     return '<button class="row prv" type="button" data-act="openProveedor" data-id="' + esc(p.id) + '"><span class="avatar">' + esc((p.nombre || '?').charAt(0).toUpperCase()) + '</span>' +
       '<span><div class="t">' + esc(p.nombre) + ' <span class="code">' + esc(p.id) + '</span></div><div class="s">' + (esc([ubicDe(p), p.tel].filter(Boolean).join(' · ')) || 'Sin datos de contacto') + '</div>' +
       (hit.length ? '<div class="hits">' + hit.slice(0, 4).map(o => '<span>' + esc(nombreO(o)) + ' <b>' + money(num(o.precio)) + '</b> <i>' + mlO(o) + ' ml</i></span>').join('') + '</div>' : '') + '</span>' +
-      '<span class="r"><span class="chip acc">' + of.length + (of.length === 1 ? ' perfume' : ' perfumes') + '</span>' + pedChip(p) + + (ult ? '<span class="code">' + fmtD(ult) + '</span>' : '') + '</span></button>';
+      '<span class="r"><span class="chip acc">' + of.length + (of.length === 1 ? ' perfume' : ' perfumes') + '</span>' + pedChip(p) + (ult ? '<span class="code">' + fmtD(ult) + '</span>' : '') + '</span></button>';
   }).join('') + '</div>';
 }
 function compGroups() {

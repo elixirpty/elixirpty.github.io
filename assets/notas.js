@@ -18,9 +18,9 @@
     var h = '<button type="button" class="nt-st" aria-expanded="false" aria-label="Ver notas de ' + esc(nm) + '">'
       + '<span class="nt-sc">'
       + '<img class="nt-rest' + (b ? ' mk' : '') + '" src="' + esc(n.r) + '" alt="' + esc(nm) + ', frasco sobre mármol negro con vetas doradas" draggable="false" decoding="async" loading="lazy" style="' + rest + '">'
-      + '<img class="nt-l" src="' + esc(n.l) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.l) + ';--sl:' + n.s + '">'
-      + '<img class="nt-r" src="' + esc(n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.r) + ';--sl:' + n.s + '">'
-      + '<img class="nt-f" src="' + esc(n.f) + '" alt="" aria-hidden="true" draggable="false" decoding="async" loading="lazy" style="' + pos(n.lay.f) + '">'
+      + '<img class="nt-l" data-src="' + esc(n.l) + '" alt="" aria-hidden="true" draggable="false" decoding="async" style="' + pos(n.lay.l) + ';--sl:' + n.s + '">'
+      + '<img class="nt-r" data-src="' + esc(n.d) + '" alt="" aria-hidden="true" draggable="false" decoding="async" style="' + pos(n.lay.r) + ';--sl:' + n.s + '">'
+      + '<img class="nt-f" data-src="' + esc(n.f) + '" alt="" aria-hidden="true" draggable="false" decoding="async" style="' + pos(n.lay.f) + '">'
       + '</span><span class="nt-shade"></span>';
     for(var i = 0; i < 3; i++){
       var g = n.g[i], names = n.n[i];
@@ -34,9 +34,20 @@
     return h + '</button>';
   }
 
+  /* Las imágenes de las notas (izq, der y frente) no se descargan hasta que se abre la tarjeta (toque o cursor):
+     así el celular no carga ~240 MB de imágenes ocultas y la página no se congela. */
+  function warm(st){
+    var l = st.querySelectorAll('img[data-src]');
+    for(var i = 0; i < l.length; i++){ l[i].src = l[i].getAttribute('data-src'); l[i].removeAttribute('data-src'); }
+  }
+  document.addEventListener('pointerdown', function(e){
+    var st = e.target.closest && e.target.closest('.nt-st'); if(st) warm(st);
+  }, true);
+
   /* ---- abrir / cerrar ---- */
   function setOpen(st, open, tap){
     if(!st) return;
+    if(open) warm(st);
     st.classList.toggle('is-open', open);
     st.setAttribute('aria-expanded', open ? 'true' : 'false');
     var card = st.closest('.card');
