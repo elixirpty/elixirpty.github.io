@@ -843,3 +843,14 @@ a.ptag:hover{text-decoration:underline}
 .ph-more a{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 26px;border-radius:12px;border:1px solid #E0A33A;font:600 13px var(--body);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;text-align:center;color:var(--gold-hi)}
 .ph-more a:hover{background:rgba(224,163,58,.12)}
 .ph-more a:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+
+/* ===== Rendimiento en celular (18 dic 2026): menos trabajo al hacer scroll en el catálogo =====
+   - las tarjetas fuera de pantalla no se dibujan hasta que se acercan (content-visibility)
+   - la imagen con notas solo usa efecto 3D cuando la tarjeta está abierta (antes cada tarjeta era una capa 3D)
+   - el encabezado ya no desenfoca lo que pasa por detrás mientras se hace scroll
+   - la animación de entrada de las tarjetas no deja la capa activa al terminar */
+.grid>.card[data-id]{animation:rise .5s ease backwards;content-visibility:auto;contain-intrinsic-size:auto 474px}
+@media (prefers-reduced-motion:reduce){.grid>.card[data-id]{animation:none}}
+.vial.nt .nt-sc{transform:none}
+.vial.nt .nt-st.is-open .nt-sc{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.top{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,5,5,.96)}
