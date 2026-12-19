@@ -353,6 +353,17 @@ button.row:hover{background:var(--accent-soft)}
 .row .t{font-weight:650}
 .row .amt{font:700 15px var(--num);font-variant-numeric:tabular-nums}
 .row .amt.big{font-size:17px}
+.row .pl{display:flex;justify-content:space-between;gap:10px;min-width:124px;font:600 12.5px var(--num);font-variant-numeric:tabular-nums;color:var(--muted)}
+.row .pl i{font-style:normal}
+.row .pl b{font-weight:700;color:var(--ink)}
+.row .pl.tot{font-size:13px}
+.row .pl.tot b{font-size:15px}
+.row .pl.due b{color:var(--bad)}
+.row .pl.fin b{color:var(--ok)}
+.totbox .abo b{color:var(--ok)}
+.totbox .sal{font-weight:700}
+.totbox .sal.due b{color:var(--bad)}
+.totbox .sal.fin b{color:var(--ok)}
 .code{font:600 12px var(--num);letter-spacing:.03em;white-space:nowrap}
 .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--gold-grad);color:#1a1204;font:700 17px var(--display);flex:none;box-shadow:0 4px 12px rgba(230,171,66,.25)}
 :root[data-theme="light"] .avatar{color:#fff}
@@ -1045,6 +1056,13 @@ function chipPago(o) {
   if (num(o.pagado) > 0) return '<span class="chip acc">Abono</span>';
   return '<span class="chip">Sin pagar</span>';
 }
+function payInfo(o) { const total = num(o.total), ab = num(o.pagado); return { total, ab, saldo:r2(Math.max(0, total - ab)), ok:total - ab <= 0.004 }; }
+// Total, abonado y saldo de un pedido, uno debajo del otro (listas de pedidos y ficha del cliente)
+function payLines(o) {
+  const p = payInfo(o), t = '<span class="pl tot"><i>Total</i><b>' + money(p.total) + '</b></span>';
+  if (o.estado === 'Cancelado') return t;
+  return t + '<span class="pl"><i>Abonado</i><b>' + money(p.ab) + '</b></span>' + (p.ok ? '<span class="pl fin"><i>Saldo</i><b>Pagado</b></span>' : '<span class="pl due"><i>Saldo</i><b>' + money(p.saldo) + '</b></span>');
+}
 function resumenItems(o) {
   const t = (o.items || []).map(i => { const p = perfumeById(i.perfumeId); return num(i.qty) + '× ' + (p ? p.modelo : '?') + ' ' + (num(i.ml) === 100 ? 'frasco ' + mlFrasco(p) : i.ml) + ' ml'; });
   return t.length > 2 ? t.slice(0, 2).join(', ') + ' +' + (t.length - 2) : t.join(', ');
@@ -1055,7 +1073,7 @@ function orderRow(o) {
   return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(o.id) + '">' +
     '<span class="avatar">' + ini + '</span>' +
     '<span><div class="t">' + '<span class="qn">N.º ' + n + '</span>' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + esc(resumenItems(o)) + '</div><div class="s">' + esc(ent) + '</div>' + (llegada ? '<div class="s">Llegó ' + esc(llegada) + '</div>' : '') + '</span>' +
-    '<span class="r"><span class="amt">' + money(num(o.total)) + '</span><span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' + chipEstado(o) + chipPago(o) + '</span></span></button>';
+    '<span class="r">' + payLines(o) + '<span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' + chipEstado(o) + chipPago(o) + '</span></span></button>';
 }
 const cmpEntrega = (a, b) => ((a.fechaEntrega || '9999') + (a.horaEntrega || '')).localeCompare((b.fechaEntrega || '9999') + (b.horaEntrega || '')) || cmpLlegada(a, b);
 
@@ -1148,10 +1166,11 @@ function pedList() {
   if (!l.length) return '<div class="card empty"><b>' + (S.qPed ? 'Sin resultados' : 'Aquí no hay pedidos') + '</b>' + (S.qPed ? 'Prueba con otro nombre o código.' : (S.dPed && S.dPed !== 'todas' ? 'No hay pedidos en esas fechas. Prueba con “Todas”.' : 'Registra uno con “Nuevo pedido” o pega el mensaje de WhatsApp.')) + '</div>';
   const grupos = [];
   l.forEach(o => { const f = o.fecha || ''; let g = grupos[grupos.length - 1]; if (!g || g.f !== f) { g = { f, os:[] }; grupos.push(g); } g.os.push(o); });
-  const vend = sum(l.filter(o => o.estado !== 'Cancelado'), o => num(o.total));
+  const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, o => num(o.total)), abon = sum(vivos, o => num(o.pagado)), deb = sum(vivos, o => payInfo(o).saldo);
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';
-  return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b><b class="mono">' + money(vend) + '</b></div>' + (asc ? '<div style="color:var(--muted);font-size:12px;margin:-2px 2px 2px">Por orden de llegada: cada día empieza en N.º 1, el primer pedido que llegó y el primero que hay que despachar.</div>' : '') +
-    grupos.map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
+  return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + (asc ? '<div style="color:var(--muted);font-size:12px;margin:-2px 2px 2px">Por orden de llegada: cada día empieza en N.º 1, el primer pedido que llegó y el primero que hay que despachar.</div>' : '') +
+    grupos.map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
 }
 function pedFiltrosHTML() {
   const enF = S.pedidos.filter(enFecha);
@@ -1416,7 +1435,7 @@ function openOrder(id) {
     ${aviso}
     ${o.origen === 'web' && o.estado === 'Nuevo' ? `<div class="note ok">Llegó desde la página. Antes de confirmar, revisa que el cliente te haya enviado el mensaje por WhatsApp${waPhone(o.tel) ? '.' : ' y añade su número al editar el pedido.'}</div>` : ''}
     <div class="card flat" style="background:var(--bg)">${lines}${mu}</div>
-    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Envío</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div><div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
+    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Envío</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div>${o.estado !== 'Cancelado' ? `<div class="abo"><span>Abonado</span><b>${money(num(o.pagado))}</b></div><div class="sal ${saldo > 0.004 ? 'due' : 'fin'}"><span>${saldo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${saldo > 0.004 ? money(saldo) : 'Pagado'}</b></div>` : ''}<div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
     <dl class="kv">${dl}</dl>
     <div class="stack">${acc}</div>
     <div class="note bad" id="cancel-box" hidden>¿Cancelar este pedido? El stock vuelve a quedar disponible.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger small" type="button" data-act="setEstado" data-id="${esc(o.id)}" data-v="Cancelado">Sí, cancelar</button><button class="btn ghost small" type="button" data-act="askCancel">No</button></div></div>
@@ -1477,7 +1496,7 @@ function orderFormHTML(d, edit) {
   <h3>Totales</h3>
   <div class="g2"><label class="fld"><span>Envío ($)</span><input id="of-envio" data-f="envio" type="number" step="0.01" inputmode="decimal" value="${num(d.envio) || ''}" placeholder="0.00"></label><label class="fld"><span>Descuento ($)</span><input id="of-desc" data-f="descuento" type="number" step="0.01" inputmode="decimal" value="${num(d.descuento) || ''}" placeholder="0.00"></label></div>
   <div id="of-cupbox">${cuponBoxHTML(d)}</div>
-  ${edit ? `<label class="fld"><span>Pagado hasta ahora ($)</span><input id="of-pagado" data-f="pagado" type="number" step="0.01" inputmode="decimal" value="${num(d.pagado) || ''}" placeholder="0.00"></label>` : ''}
+  <label class="fld"><span>Abonado hasta ahora ($)</span><input id="of-pagado" data-f="pagado" type="number" step="0.01" inputmode="decimal" value="${num(d.pagado) || ''}" placeholder="0.00"></label>
   <label class="fld"><span>Notas</span><textarea id="of-notas" data-f="notas" rows="2">${esc(d.notas)}</textarea></label>
   <div class="totbox" id="of-tot"></div><div id="of-warn" class="stack"></div></div>`;
 }
@@ -1517,8 +1536,8 @@ function renderMuestras() {
   $('#of-mu').innerHTML = `<div class="note">${resumen}<div style="font-size:12px;color:var(--muted);margin-top:4px">La muestra de 2 ml es sorpresa: la eliges tú, de cualquier categoría.</div></div>${slots}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addMuestra">${ic('plus')}Agregar muestra</button>${d._man ? '<button class="btn ghost small" type="button" data-act="autoMuestras">Volver a automático</button>' : ''}</div>`;
 }
 function updateTotals() {
-  const d = FORM.d, o = buildOrder(d), cfg = C();
-  $('#of-tot').innerHTML = `<div><span>Subtotal</span><b>${money(o.subtotal)}</b></div>${o.descuento ? `<div><span>Descuento</span><b>-${money(o.descuento)}</b></div>` : ''}${cfg.itbms > 0 ? `<div><span>ITBMS (${Math.round(cfg.itbms * 100)}%)</span><b>${money(o.itbms)}</b></div>` : ''}<div><span>Envío</span><b>${o.envio ? money(o.envio) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(o.total)}</b></div><div><span>Ganancia estimada</span><b>${money(o.ganancia)}</b></div>`;
+  const d = FORM.d, o = buildOrder(d), cfg = C(), sdo = r2(num(o.total) - num(o.pagado));
+  $('#of-tot').innerHTML = `<div><span>Subtotal</span><b>${money(o.subtotal)}</b></div>${o.descuento ? `<div><span>Descuento</span><b>-${money(o.descuento)}</b></div>` : ''}${cfg.itbms > 0 ? `<div><span>ITBMS (${Math.round(cfg.itbms * 100)}%)</span><b>${money(o.itbms)}</b></div>` : ''}<div><span>Envío</span><b>${o.envio ? money(o.envio) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(o.total)}</b></div><div class="abo"><span>Abonado</span><b>${money(o.pagado)}</b></div><div class="sal ${sdo > 0.004 ? 'due' : 'fin'}"><span>${sdo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${sdo > 0.004 ? money(sdo) : 'Pagado'}</b></div><div><span>Ganancia estimada</span><b>${money(o.ganancia)}</b></div>`;
   const di = $('#of-desc'); if (di) { const ro = !!o.cupon; di.readOnly = ro; if (ro) di.value = o.descuento || ''; }
   // advertencias de stock
   const prior = FORM.edit ? S.pedidos.find(x => x.id === d.id) : null;
@@ -2151,7 +2170,7 @@ function statsCliente(c) {
   const ult = ps.reduce((m, o) => String(o.fecha) > m ? String(o.fecha) : m, '');
   ps.forEach(o => (o.items || []).forEach(i => { cnt[i.perfumeId] = (cnt[i.perfumeId] || 0) + num(i.qty); }));
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pid]) => nombreP(perfumeById(pid)));
-  return { n:ps.length, total:r2(tot), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
+  return { n:ps.length, total:r2(tot), abonado:r2(sum(ps, o => num(o.pagado))), saldo:r2(sum(ps, o => payInfo(o).saldo)), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
 }
 
 /* ---- crear o completar la ficha al guardar un pedido ---- */
@@ -2185,7 +2204,7 @@ function cliRow(c) {
   return '<button class="row" type="button" data-act="openCliente" data-id="' + esc(c.id) + '">' +
     '<span class="avatar">' + ini + '</span>' +
     '<span><div class="t">' + esc(nomC(c) || 'Sin nombre') + ' <span class="code">' + esc(c.id) + '</span></div><div class="s">' + esc(c.tel || 'Sin WhatsApp') + (c.correo ? ' · ' + esc(c.correo) : '') + '</div><div class="s">' + s.n + (s.n === 1 ? ' pedido' : ' pedidos') + (s.ult ? ' · última ' + esc(fmtDShort(s.ult)) : '') + '</div></span>' +
-    '<span class="r"><span class="amt">' + money(s.total) + '</span><span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' + cliChips(c, s) + '</span></span></button>';
+    '<span class="r"><span class="pl tot"><i>Comprado</i><b>' + money(s.total) + '</b></span>' + (s.n ? '<span class="pl"><i>Abonado</i><b>' + money(s.abonado) + '</b></span>' + (s.saldo > 0.004 ? '<span class="pl due"><i>Debe</i><b>' + money(s.saldo) + '</b></span>' : '') : '') + '<span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' + cliChips(c, s) + '</span></span></button>';
 }
 function cliList() {
   const q = norm(S.qCli || '');
@@ -2249,6 +2268,7 @@ function openCliente(id) {
   const wa = (t) => d.tel ? '<a class="btn line" target="_blank" rel="noopener" href="' + esc(waLink(d.tel, t)) + '">' + ic('send') + 'Escribirle por WhatsApp</a>' : '';
   openSheet(ex ? nomC(ex) || 'Cliente' : 'Nuevo cliente', `<div class="form">${errBox()}
     ${s ? `<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Pedidos</small><b>${s.n}</b></div><div class="kpi"><small>Comprado</small><b>${money(s.total)}</b></div><div class="kpi"><small>Última</small><b style="font-size:17px">${s.ult ? esc(fmtDShort(s.ult)) : '—'}</b></div></div>
+    <div class="kpis" style="grid-template-columns:repeat(2,1fr);margin-top:0"><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">${money(s.abonado)}</b></div><div class="kpi"><small>Por cobrar</small><b${s.saldo > 0.004 ? ' style="color:var(--bad)"' : ''}>${money(s.saldo)}</b></div></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip">${esc(ex.id)}</span>${s.fiel ? '<span class="chip ok">Cliente fiel</span>' : ''}${s.ticket ? `<span class="chip">Ticket promedio ${money(s.ticket)}</span>` : ''}${d.fuente ? `<span class="chip">Llegó por ${esc(d.fuente)}${d.referido ? ' · ' + esc(d.referido) : ''}</span>` : ''}${s.top.length ? `<span class="chip">Le gusta: ${esc(s.top.join(', '))}</span>` : ''}</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${wa(saludo)}</div>` : ''}
     <div class="g2"><label class="fld"><span>Nombre</span><input id="cl-nombre" value="${esc(d.nombre)}" autocomplete="off"></label><label class="fld"><span>Apellido</span><input id="cl-apellido" value="${esc(d.apellido)}" autocomplete="off"></label></div>
@@ -2262,7 +2282,7 @@ function openCliente(id) {
     <label class="fld"><span>Gustos y preferencias</span><textarea id="cl-pref" rows="2" placeholder="Ej: le gustan los dulces y árabes, compra para regalo">${esc(d.pref)}</textarea></label>
     <label class="fld"><span>Notas</span><textarea id="cl-notas" rows="2">${esc(d.notas)}</textarea></label>
     <label class="sw"><input type="checkbox" id="cl-acepta"${d.acepta !== false ? ' checked' : ''}><span>Acepta recibir saludos y promociones</span></label>
-    ${hist.length ? `<h3>Últimos pedidos</h3><div class="card flat">${hist.map(o => `<button class="row" type="button" data-act="openOrder" data-id="${esc(o.id)}"><span><div class="t">${esc(o.code || o.id)}</div><div class="s">${esc(fmtDShort(o.fecha))} · ${esc(resumenItems(o))}</div></span><span class="r"><span class="amt">${money(num(o.total))}</span></span></button>`).join('')}</div>` : ''}
+    ${hist.length ? `<h3>Últimos pedidos</h3><div class="card flat">${hist.map(o => `<button class="row" type="button" data-act="openOrder" data-id="${esc(o.id)}"><span><div class="t">${esc(o.code || o.id)}</div><div class="s">${esc(fmtDShort(o.fecha))} · ${esc(resumenItems(o))}</div></span><span class="r">${payLines(o)}</span></button>`).join('')}</div>` : ''}
   </div>`, `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveCliente">Guardar</button>`);
 }
 async function saveCliente() {
