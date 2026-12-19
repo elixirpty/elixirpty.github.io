@@ -313,6 +313,15 @@ h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(
 .kpis.home .kpi:not(.big) small{flex-direction:column;align-items:flex-start;gap:9px;font-size:12px}
 .kpis.home .kpi:not(.big) b{font-size:21px;margin-top:9px}
 .kpis.home .kpi:not(.big) i{font-size:11.5px;line-height:1.3}
+.tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:10px}
+.tcard{padding:14px 14px 13px}
+.tcard .th{display:flex;align-items:center;gap:9px;font:600 14px var(--body)}
+.tcard .kic{width:30px;height:30px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.tcard .kic .ic{width:17px;height:17px}
+.tcard .tg{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;margin-top:13px}
+.tcard .tg small{display:block;font:600 11.5px var(--body);color:var(--muted)}
+.tcard .tg b{display:block;font:700 21px/1.15 var(--num);margin-top:4px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tcard .tg i{display:block;font:normal 11.5px/1.3 var(--body);color:var(--muted);margin-top:3px}
 .kpis.tipo{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
 .kpis.tipo .kpi b{font-size:23px}
 .kpis.tipo .kpi i{font-size:11.5px;line-height:1.35}
@@ -898,12 +907,17 @@ function calcOrder(o) {
 }
 // Ganancia separada en frasco en caja sellada (ml 100) y decants (los demás tamaños). Reparte lo guardado en cada pedido, así la suma siempre da la ganancia total.
 // Al decant se le suman las muestras de regalo y lo que se gasta por pedido (caja, bolsa…); el descuento se reparte según lo vendido de cada tipo.
+const esFrasco = i => num(i.ml) === 100;
+function partePedido(o) {   // qué parte del pedido es frasco (sh, de 0 a 1, según lo vendido) y cuántas unidades lleva de cada tipo
+  const its = o.items || [], fr = its.filter(esFrasco), dc = its.filter(i => !esFrasco(i));
+  const sFr = sum(fr, i => num(i.qty) * num(i.precio)), sDec = sum(dc, i => num(i.qty) * num(i.precio));
+  return { sh:sFr + sDec > 0 ? sFr / (sFr + sDec) : (fr.length && !dc.length ? 1 : 0), hasFr:fr.length > 0, hasDec:dc.length > 0, uFr:sum(fr, i => num(i.qty)), uDec:sum(dc, i => num(i.qty)) };
+}
 function gananciaTipos(os) {
   const z = () => ({ ven:0, costo:0, gan:0, und:0 }), r = { fr:z(), dec:z() };
   os.forEach(o => {
-    const its = o.items || [], esFr = i => num(i.ml) === 100;
-    const sFr = sum(its.filter(esFr), i => num(i.qty) * num(i.precio)), sDec = sum(its.filter(i => !esFr(i)), i => num(i.qty) * num(i.precio));
-    const sh = sFr + sDec > 0 ? sFr / (sFr + sDec) : 0, vn = num(o.ventaNeta), co = num(o.costo);
+    const its = o.items || [], esFr = esFrasco;
+    const sh = partePedido(o).sh, vn = num(o.ventaNeta), co = num(o.costo);
     let cFr = 0, cDec = 0;
     its.forEach(i => { const p = perfumeById(i.perfumeId); if (!p) return; const c = num(i.qty) * unitCost(p, num(i.ml)); if (esFr(i)) cFr += c; else cDec += c; });
     (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) cDec += num(m.qty) * unitCost(p, 2); });
@@ -915,6 +929,26 @@ function gananciaTipos(os) {
   });
   r.fr.gan = r.fr.ven - r.fr.costo; r.dec.gan = r.dec.ven - r.dec.costo;
   return r;
+}
+// Por atender y por cobrar separados por tipo. Un pedido con frasco y decants cuenta en los dos; el saldo se reparte según lo vendido de cada tipo.
+function pendTipos(atender, cobrar) {
+  const z = () => ({ nAt:0, undAt:0, nCob:0, cob:0 }), r = { fr:z(), dec:z() };
+  atender.forEach(o => { const s = partePedido(o); if (s.hasFr) { r.fr.nAt++; r.fr.undAt += s.uFr; } if (s.hasDec) { r.dec.nAt++; r.dec.undAt += s.uDec; } });
+  cobrar.forEach(o => {
+    const s = partePedido(o), saldo = num(o.total) - num(o.pagado);
+    r.fr.cob += saldo * s.sh; r.dec.cob += saldo * (1 - s.sh);
+    if (s.hasFr && s.sh > 0) r.fr.nCob++; if (s.hasDec && s.sh < 1) r.dec.nCob++;
+  });
+  return r;
+}
+function tipoPanelHTML(g, p, mes) {
+  const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+  const card = (ico, nom, x, y, unid) => '<div class="card tcard"><div class="th"><span class="kic">' + ic(ico) + '</span>' + nom + '</div><div class="tg">' +
+    '<div><small>Ventas de ' + mes + '</small><b>' + money(x.ven) + '</b><i>' + (x.und ? pl(x.und, unid[0], unid[1]) : 'Sin ventas aún') + '</i></div>' +
+    '<div><small>Ganancia de ' + mes + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' + (x.ven > 0 ? 'Margen ' + pct(x.gan / x.ven) : '—') + '</i></div>' +
+    '<div><small>Por atender</small><b>' + y.nAt + '</b><i>' + (y.nAt ? pl(y.nAt, 'pedido', 'pedidos') + ' · ' + pl(y.undAt, unid[0], unid[1]) : 'nada pendiente') + '</i></div>' +
+    '<div><small>Por cobrar</small><b>' + money(y.cob) + '</b><i>' + (y.nCob ? pl(y.nCob, 'pedido', 'pedidos') : 'al día') + '</i></div></div></div>';
+  return '<h2 class="sec">Frasco sellado y decants</h2><div class="tipos">' + card('box', 'Frasco en caja sellada', g.fr, p.fr, ['frasco', 'frascos']) + card('vial', 'Decants', g.dec, p.dec, ['decant', 'decants']) + '</div>';
 }
 function tipoKpisHTML(t, titulo) {
   const k = (ico, lbl, x, nom) => '<div class="kpi"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' +
@@ -1149,7 +1183,7 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + tipoKpisHTML(gananciaTipos(pm), 'Ganancia de ' + MESES[+hoy.slice(5, 7) - 1] + ' por tipo') + metaCardHTML() +
+    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
