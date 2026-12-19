@@ -313,6 +313,9 @@ h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(
 .kpis.home .kpi:not(.big) small{flex-direction:column;align-items:flex-start;gap:9px;font-size:12px}
 .kpis.home .kpi:not(.big) b{font-size:21px;margin-top:9px}
 .kpis.home .kpi:not(.big) i{font-size:11.5px;line-height:1.3}
+.kpis.tipo{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
+.kpis.tipo .kpi b{font-size:23px}
+.kpis.tipo .kpi i{font-size:11.5px;line-height:1.35}
 
 /* Accesos rápidos */
 .quick{gap:12px;margin-top:16px}
@@ -893,6 +896,31 @@ function calcOrder(o) {
   if (llevaDecants(o)) costo += costoPorPedido();
   return { subtotal:r2(subtotal), ventaNeta:r2(ventaNeta), itbms:r2(itbms), total:r2(total), costo:r2(costo), ganancia:r2(ventaNeta - costo) };
 }
+// Ganancia separada en frasco en caja sellada (ml 100) y decants (los demás tamaños). Reparte lo guardado en cada pedido, así la suma siempre da la ganancia total.
+// Al decant se le suman las muestras de regalo y lo que se gasta por pedido (caja, bolsa…); el descuento se reparte según lo vendido de cada tipo.
+function gananciaTipos(os) {
+  const z = () => ({ ven:0, costo:0, gan:0, und:0 }), r = { fr:z(), dec:z() };
+  os.forEach(o => {
+    const its = o.items || [], esFr = i => num(i.ml) === 100;
+    const sFr = sum(its.filter(esFr), i => num(i.qty) * num(i.precio)), sDec = sum(its.filter(i => !esFr(i)), i => num(i.qty) * num(i.precio));
+    const sh = sFr + sDec > 0 ? sFr / (sFr + sDec) : 0, vn = num(o.ventaNeta), co = num(o.costo);
+    let cFr = 0, cDec = 0;
+    its.forEach(i => { const p = perfumeById(i.perfumeId); if (!p) return; const c = num(i.qty) * unitCost(p, num(i.ml)); if (esFr(i)) cFr += c; else cDec += c; });
+    (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) cDec += num(m.qty) * unitCost(p, 2); });
+    if (llevaDecants(o)) cDec += costoPorPedido();
+    const kf = cFr + cDec > 0 ? cFr / (cFr + cDec) : sh;
+    r.fr.ven += vn * sh; r.dec.ven += vn * (1 - sh);
+    r.fr.costo += co * kf; r.dec.costo += co * (1 - kf);
+    r.fr.und += sum(its.filter(esFr), i => num(i.qty)); r.dec.und += sum(its.filter(i => !esFr(i)), i => num(i.qty));
+  });
+  r.fr.gan = r.fr.ven - r.fr.costo; r.dec.gan = r.dec.ven - r.dec.costo;
+  return r;
+}
+function tipoKpisHTML(t, titulo) {
+  const k = (ico, lbl, x, nom) => '<div class="kpi"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' +
+    (x.und ? x.und + ' ' + nom + (x.und === 1 ? '' : 's') + ' · ventas ' + money(x.ven) + (x.ven > 0 ? ' · margen ' + pct(x.gan / x.ven) : '') : 'Sin ventas aún') + '</i></div>';
+  return '<h2 class="sec">' + esc(titulo) + '</h2><div class="kpis tipo">' + k('box', 'Frasco sellado', t.fr, 'frasco') + k('vial', 'Decants', t.dec, 'decant') + '</div>';
+}
 function waPhone(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 8 ? '507' + d : d; }
 function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' + encodeURIComponent(text); }
 function fotoSrc(p) { return (p && (p.fotoUrl || (typeof BASE_FOTOS !== 'undefined' && BASE_FOTOS[p.id]))) || ''; }
@@ -1121,7 +1149,7 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + metaCardHTML() +
+    '</div>' + tipoKpisHTML(gananciaTipos(pm), 'Ganancia de ' + MESES[+hoy.slice(5, 7) - 1] + ' por tipo') + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
@@ -1334,6 +1362,7 @@ VIEWS.reportes = function () {
     '<div class="kpi"><small>Ganancia bruta</small><b>' + money(gan) + '</b><i>' + (ventas > 0 ? 'Margen ' + pct(gan / ventas) : '—') + '</i></div>' +
     '<div class="kpi"><small>Gastos</small><b>' + money(gast) + '</b><i>' + gs.length + ' registros</i></div>' +
     '<div class="kpi"><small>Utilidad neta</small><b style="color:' + (gan - gast < 0 ? 'var(--bad)' : 'inherit') + '">' + money(gan - gast) + '</b><i>ganancia menos gastos</i></div></div>' +
+    tipoKpisHTML(gananciaTipos(os), 'Ganancia por tipo') +
     '<h2 class="sec">Ventas netas</h2><div class="card">' + (S.periodo === 'hoy' && !os.length ? '<div class="empty" style="padding:14px">Aún no hay ventas hoy.</div>' : barChart(serie)) + '</div>' +
     '<div class="cols"><div><h2 class="sec">Perfumes que más venden</h2><div class="card">' + (top.length ? top.map(t => hb(t.n, t.ing, topMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
     '<div><h2 class="sec">Por canal</h2><div class="card">' + (canales.length ? canales.map(c => hb(c[0], c[1], canMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div></div>' +
@@ -2903,7 +2932,7 @@ function resumenP(d0, d1) {
   const pp = {}; os.forEach(o => (o.items || []).forEach(i => { const a = pp[i.perfumeId] || (pp[i.perfumeId] = { n:nombreP(perfumeById(i.perfumeId)), ing:0, u:0 }); a.ing += num(i.qty) * num(i.precio); a.u += num(i.qty); }));
   const cc = {}; os.forEach(o => { const k = o.canal || 'Sin canal'; cc[k] = (cc[k] || 0) + num(o.ventaNeta); });
   const cl = {}; os.forEach(o => { const k = o.tel ? waPhone(o.tel) : norm(o.nombre); const a = cl[k] || (cl[k] = { n:o.nombre || 'Sin nombre', t:0 }); a.t += num(o.ventaNeta); });
-  return { n:os.length, ventas, gan, gast, util:gan - gast, ticket:os.length ? ventas / os.length : 0, porCobrar:sum(os, o => Math.max(0, num(o.total) - num(o.pagado))),
+  return { n:os.length, ventas, gan, gast, util:gan - gast, tipo:gananciaTipos(os), ticket:os.length ? ventas / os.length : 0, porCobrar:sum(os, o => Math.max(0, num(o.total) - num(o.pagado))),
     top:Object.values(pp).sort((a, b) => b.ing - a.ing).slice(0, 3), canal:Object.entries(cc).sort((a, b) => b[1] - a[1])[0] || null, clientes:Object.values(cl).sort((a, b) => b.t - a.t).slice(0, 3) };
 }
 function delta(a, b) {
@@ -2929,6 +2958,7 @@ function cierreTexto(r, rg) {
   const L = ['CIERRE ELIXIR · ' + rg.t + ' (' + fmtDShort(rg.d0) + ' al ' + fmtDShort(rg.d1) + ')',
     'Ventas netas: ' + money(r.ventas) + ' (' + r.n + (r.n === 1 ? ' pedido' : ' pedidos') + (r.n ? ', ticket ' + money(r.ticket) : '') + ')',
     'Ganancia bruta: ' + money(r.gan) + (r.ventas > 0 ? ' (margen ' + pct(r.gan / r.ventas) + ')' : ''),
+    '  · Frasco sellado: ' + money(r.tipo.fr.gan) + ' · Decants: ' + money(r.tipo.dec.gan),
     'Gastos: ' + money(r.gast), 'Utilidad neta: ' + money(r.util)];
   if (r.porCobrar > 0.004) L.push('Por cobrar: ' + money(r.porCobrar));
   if (r.top.length) L.push('Más vendidos: ' + r.top.map((t, i) => (i + 1) + ') ' + t.n + ' (' + t.u + ' und., ' + money(t.ing) + ')').join(' · '));
@@ -2948,6 +2978,7 @@ VIEWS.cierre = function () {
     '<div class="seg" style="margin-top:14px" role="group" aria-label="Período">' + CIERRES.map(([k, l]) => '<button type="button" data-act="cierreP" data-k="' + k + '" aria-pressed="' + (rg.k === k) + '">' + l + '</button>').join('') + '</div>' +
     '<div class="kpis">' + kp('Ventas netas', money(r.ventas), r.n + (r.n === 1 ? ' pedido' : ' pedidos'), delta(r.ventas, a.ventas)) + kp('Ganancia bruta', money(r.gan), r.ventas > 0 ? 'Margen ' + pct(r.gan / r.ventas) : 'Sin ventas', delta(r.gan, a.gan)) + kp('Gastos', money(r.gast), 'del período', '') + kp('Utilidad neta', money(r.util), 'ganancia menos gastos', delta(r.util, a.util)) + '</div>' +
     '<small style="color:var(--muted);display:block;margin-top:8px">Las flechas comparan con ' + rg.vs + '.</small>' +
+    tipoKpisHTML(r.tipo, 'Ganancia por tipo') +
     '<h2 class="sec">Meta del mes</h2>' +
     (hay ? '<div class="card stack">' + (m.mv > 0 ? metaBar('Ventas', m.v, m.mv) : '') + (m.mg > 0 ? metaBar('Ganancia', m.g, m.mg) : '') +
       '<div style="color:var(--muted);font-size:13px">' + (m.mv > 0 ? (m.v >= m.mv ? '¡Meta de ventas cumplida! ' : 'Faltan ' + money(m.mv - m.v) + (m.quedan > 0 ? ' en ' + m.quedan + (m.quedan === 1 ? ' día (' + money((m.mv - m.v) / m.quedan) + ' por día). ' : ' días (' + money((m.mv - m.v) / m.quedan) + ' por día). ') : '. ')) + 'A este ritmo cerrarías el mes en ≈ ' + money(m.proy) + '.' : '') + '</div></div>'
