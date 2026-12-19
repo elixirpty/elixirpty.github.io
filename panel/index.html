@@ -441,6 +441,9 @@ button.row:hover{background:var(--accent-soft)}
 .cmp-b{padding:2px 15px 14px;display:grid;gap:9px}
 .cmp-b>*{margin-top:0!important}
 .rowhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.grp{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:20px 2px 8px;font:700 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.grp span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);font-size:12.5px}
+.card .grp{margin:0;padding:11px 14px 7px;background:var(--surface2);border-bottom:1px solid var(--line)}
 .sugs{margin-top:8px}
 .sugs{display:flex;flex-wrap:wrap;gap:7px;margin:-4px 0 4px}
 .sugs button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:6px 11px;font:600 12px var(--font,inherit)}
@@ -2415,6 +2418,19 @@ const ofertasDe = id => S.ofertas.filter(o => o.provId === id);
 const nombreO = o => (o.marca + ' ' + o.modelo).trim();
 const mlO = o => num(o.ml) || 100;
 const keyO = o => norm(o.marca) + '|' + norm(o.modelo) + '|' + mlO(o);
+/* Orden de precios: Diseñador → Árabe → Nicho; dentro, Hombre → Mujer → Unisex; y de la A a la Z por marca y modelo */
+const TIPO_ORD = ['Diseñador', 'Árabe', 'Nicho'], GEN_ORD = ['Hombre', 'Mujer', 'Unisex'];
+const rkO = (arr, v) => { const i = arr.indexOf(v); return i < 0 ? arr.length : i; };
+const esCmp = (a, b) => String(a || '').localeCompare(String(b || ''), 'es', { sensitivity:'base' });
+const ordTG = (a, b) => rkO(TIPO_ORD, a.tipo) - rkO(TIPO_ORD, b.tipo) || rkO(GEN_ORD, a.genero) - rkO(GEN_ORD, b.genero) || esCmp(a.marca, b.marca) || esCmp(a.modelo, b.modelo) || mlO(a) - mlO(b);
+const modoO = (l, f) => { const c = {}; l.forEach(o => { const v = o[f] || ''; c[v] = (c[v] || 0) + 1; }); return Object.keys(c).sort((a, b) => c[b] - c[a] || esCmp(a, b))[0] || ''; };
+const grpKey = (t, g) => (t || 'Sin tipo') + ' · ' + (g || 'Sin género');
+const grpHead = (key, n, uno, varios, cls) => '<div class="grp' + (cls ? ' ' + cls : '') + '">' + esc(key) + '<span>' + n + (n === 1 ? uno : varios) + '</span></div>';
+function ofertasAgrup(of, from) {
+  const cnt = {}; of.forEach(o => { const k = grpKey(o.tipo, o.genero); cnt[k] = (cnt[k] || 0) + 1; });
+  let ult = '';
+  return of.map(o => { const k = grpKey(o.tipo, o.genero), h = k !== ult ? grpHead(k, cnt[k], ' precio', ' precios') : ''; ult = k; return h + ofertaRow(o, from); }).join('');
+}
 const perfumeDeOferta = o => S.perfumes.find(p => norm(p.marca) === norm(o.marca) && norm(p.modelo) === norm(o.modelo));
 
 function cambioChip(o) {
@@ -2450,15 +2466,18 @@ function compGroups() {
     if (q && !norm(nombreO(o) + ' ' + pv.nombre + ' ' + (o.tipo || '') + ' ' + (o.genero || '')).includes(q)) return;
     const k = keyO(o); if (!g.has(k)) g.set(k, []); g.get(k).push(o);
   });
-  return [...g.values()].map(l => l.slice().sort((a, b) => num(a.precio) - num(b.precio))).sort((a, b) => nombreO(a[0]).localeCompare(nombreO(b[0])));
+  return [...g.values()].map(l => { const o = l.slice().sort((a, b) => num(a.precio) - num(b.precio)); o.tipo = modoO(o, 'tipo'); o.genero = modoO(o, 'genero'); return o; }).sort((a, b) => ordTG({ tipo:a.tipo, genero:a.genero, marca:a[0].marca, modelo:a[0].modelo, ml:a[0].ml }, { tipo:b.tipo, genero:b.genero, marca:b[0].marca, modelo:b[0].modelo, ml:b[0].ml }));
 }
 function compCards() {
   const gs = compGroups();
   if (!gs.length) return '<div class="card empty"><b>' + (S.ofertas.length ? 'Sin resultados' : 'Aún no hay precios anotados') + '</b>' + (S.ofertas.length ? 'Prueba con otro nombre.' : 'Anota los precios de cada proveedor y aquí los verás comparados, del más barato al más caro.') + '</div>';
+  const cntG = {}; gs.forEach(l => { const k = grpKey(l.tipo, l.genero); cntG[k] = (cntG[k] || 0) + 1; });
+  let ultG = '';
   return '<div class="stack">' + gs.map(l => {
+    const kG = grpKey(l.tipo, l.genero), hG = kG !== ultG ? grpHead(kG, cntG[kG], ' perfume', ' perfumes') : ''; ultG = kG;
     const o0 = l[0], pf = perfumeDeOferta(o0), costo = pf && mlFrasco(pf) === mlO(o0) ? num(pf.costoRef) : 0;
     const dif = l.length > 1 ? num(l[l.length - 1].precio) - num(l[0].precio) : 0;
-    return '<div class="card flat cmp"><div class="cmp-h"><div><div class="mk">' + esc(o0.marca) + '</div><div class="nm">' + esc(o0.modelo) + '</div></div><span class="chip">' + mlO(o0) + ' ml</span></div>' +
+    return hG + '<div class="card flat cmp"><div class="cmp-h"><div><div class="mk">' + esc(o0.marca) + '</div><div class="nm">' + esc(o0.modelo) + '</div></div><span class="chip">' + mlO(o0) + ' ml</span></div>' +
       ((o0.tipo || o0.genero) ? '<div class="cmp-i">' + esc([o0.tipo, o0.genero].filter(Boolean).join(' · ')) + '</div>' : '') +
       (pf ? '<div class="cmp-i">' + ic('catalogo') + 'En tu catálogo' + (costo > 0 ? ' · tu costo hoy <b>' + money(costo) + '</b>' : '') + '</div>' : '') +
       l.map((o, i) => { const pv = provById(o.provId); return '<button class="row" type="button" data-act="openOferta" data-id="' + esc(o.id) + '"><span class="rank' + (i === 0 && l.length > 1 ? ' best' : '') + '">' + (i + 1) + '</span><span><div class="t">' + esc(pv ? pv.nombre : '') + '</div><div class="s">' + ofertaMeta(o, false) + '</div></span><span class="r"><span class="amt big">' + money(num(o.precio)) + '</span>' + (i === 0 && l.length > 1 ? '<span class="chip ok">Mejor precio</span>' : cambioChip(o)) + '</span></button>'; }).join('') +
@@ -2471,7 +2490,7 @@ function provBody() { return S.vProv === 'comp' ? compCards() : provCards(); }
 function filtrosProv() {
   if (!S.ofertas.length) return '';
   const fila = (lab, k, cur, opts) => '<div class="seg" style="padding-bottom:6px" role="group" aria-label="' + lab + '"><button type="button" data-act="fProv" data-k="' + k + '" data-v="" aria-pressed="' + (cur === '' ? 'true' : 'false') + '">' + lab + ': todos</button>' + opts.map(o => '<button type="button" data-act="fProv" data-k="' + k + '" data-v="' + esc(o) + '" aria-pressed="' + (cur === o ? 'true' : 'false') + '">' + esc(o) + '</button>').join('') + '</div>';
-  return fila('Tipo', 'tipo', S.fTipo, TIPO_O) + fila('Género', 'gen', S.fGen, GEN_O);
+  return fila('Tipo', 'tipo', S.fTipo, TIPO_ORD.filter(t => TIPO_O.includes(t) || S.ofertas.some(o => o.tipo === t))) + fila('Género', 'gen', S.fGen, GEN_ORD.filter(g => GEN_O.includes(g) || S.ofertas.some(o => o.genero === g)));
 }
 VIEWS.proveedores = function () {
   const ult = S.ofertas.map(o => o.fecha || '').sort().pop();
@@ -2494,7 +2513,7 @@ function openProveedor(id) {
   const d = ex ? clone(ex) : { id:'', nombre:'', tel:'', pais:'', provincia:'', notas:'' };
   const pv0 = provDe(d);
   FORM = { kind:'proveedor', d, edit:!!ex };
-  const of = ex ? ofertasDe(ex.id).sort((a, b) => nombreO(a).localeCompare(nombreO(b))) : [];
+  const of = ex ? ofertasDe(ex.id).sort(ordTG) : [];
   const wa = ex && d.tel ? '<a class="btn line" target="_blank" rel="noopener" href="' + esc(waLink(d.tel, 'Hola ' + d.nombre + ', ')) + '">' + ic('send') + 'Escribirle por WhatsApp</a>' : '';
   openSheet(ex ? ex.nombre + ' · ' + ex.id : 'Nuevo proveedor', `<div class="form">${errBox()}
     <label class="fld"><span>Nombre del proveedor</span><input id="pv-nombre" value="${esc(d.nombre)}" autocomplete="off" placeholder="Por ejemplo: Perfumes Dubái"></label>
@@ -2504,7 +2523,7 @@ function openProveedor(id) {
     <label class="fld"><span>Notas</span><textarea id="pv-notas" rows="2" placeholder="Pedido mínimo, forma de pago, tiempo de entrega…">${esc(d.notas)}</textarea></label>
     ${wa}
     ${ex && of.length ? (() => { const r = pedResumen(ex); return `<button class="btn" type="button" data-act="openPedProv" data-id="${esc(ex.id)}" style="align-self:flex-start">${ic('send')}${r ? 'Continuar pedido · ' + r.n + (r.n === 1 ? ' frasco · ' : ' frascos · ') + money(r.total) : 'Armar pedido'}</button>`; })() : ''}
-    ${ex ? `<h3>Precios de este proveedor</h3>${of.length ? '<div class="card flat" style="background:var(--bg)">' + of.map(o => ofertaRow(o, 'prov')).join('') + '</div>' : '<div class="note">Aún no has anotado precios de este proveedor.</div>'}
+    ${ex ? `<h3>Precios de este proveedor</h3>${of.length ? '<div class="card flat" style="background:var(--bg)">' + ofertasAgrup(of, 'prov') + '</div>' : '<div class="note">Aún no has anotado precios de este proveedor.</div>'}
     <button class="btn line small" type="button" data-act="newOferta" data-prov="${esc(ex.id)}" data-from="prov" style="align-self:flex-start">${ic('plus')}Agregar precio</button>
     <button class="btn danger small" type="button" data-act="askDelProv" style="align-self:flex-start">Eliminar proveedor</button>
     <div class="note bad" id="delprv-box" hidden>Se borrará el proveedor y sus ${of.length} ${of.length === 1 ? 'precio' : 'precios'}. No se puede deshacer.<button class="btn danger small" type="button" data-act="delProveedor" data-id="${esc(ex.id)}" style="margin-top:8px">Sí, eliminar</button></div>` : ''}</div>`,
@@ -4077,7 +4096,7 @@ function pedRow(o) {
 
 function openPedProv(provId) {
   const pv = provById(provId); if (!pv) return;
-  const ofs = ofertasDe(provId).slice().sort((a, b) => nombreO(a).localeCompare(nombreO(b)) || mlO(a) - mlO(b));
+  const ofs = ofertasDe(provId).slice().sort(ordTG);
   if (!ofs.length) { toast('Primero anota los precios de este proveedor.'); openProveedor(provId); return; }
   const pd = pedDe(pv), q = {};
   if (pd) pd.items.forEach(it => { if (ofs.some(o => o.id === it.o)) q[it.o] = Math.round(num(it.q)); });
@@ -4085,7 +4104,7 @@ function openPedProv(provId) {
   openSheet('Pedido a ' + pv.nombre, `<div class="form">${errBox()}
     <div class="note">Pon cuántos frascos quieres de cada perfume y mira cuánto saldría. No se envía nada hasta que abras WhatsApp y toques Enviar.</div>
     <input class="search" id="po-find" data-f="po-find" type="search" placeholder="Buscar perfume" aria-label="Buscar perfume">
-    <div class="stack" id="po-rows">${ofs.map(pedRow).join('')}</div>
+    <div class="stack" id="po-rows">${(() => { const cnt = {}; ofs.forEach(o => { const k = grpKey(o.tipo, o.genero); cnt[k] = (cnt[k] || 0) + 1; }); let ult = ''; return ofs.map(o => { const k = grpKey(o.tipo, o.genero), h = k !== ult ? grpHead(k, cnt[k], ' perfume', ' perfumes', 'pgh') : ''; ult = k; return h + pedRow(o); }).join(''); })()}</div>
     <div class="note" id="po-nada" hidden>Ningún perfume coincide con la búsqueda.</div>
     <div class="g2"><label class="fld"><span>Envío o flete ($, opcional)</span><input id="po-envio" data-f="po-envio" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(FORM.envio)}" placeholder="0.00"></label>
     <label class="fld"><span>Nota para el proveedor</span><input id="po-nota" data-f="po-nota" value="${esc(FORM.nota)}" autocomplete="off" placeholder="Opcional"></label></div>
@@ -4129,6 +4148,7 @@ function pedRefresh() {
 function pedFind(v) {
   const q = norm(v); let n = 0;
   $$('#po-rows .oline').forEach(r => { const ok = !q || r.dataset.nm.includes(q); r.hidden = !ok; if (ok) n++; });
+  $$('#po-rows .pgh').forEach(h => { let x = h.nextElementSibling, vis = false; while (x && !x.classList.contains('pgh')) { if (!x.hidden) vis = true; x = x.nextElementSibling; } h.hidden = !vis; });
   $('#po-nada').hidden = n > 0;
 }
 function pedInput(el, ev) {
