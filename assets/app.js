@@ -54,10 +54,12 @@ const FIJOS = [
   { id:'classic', dis:1, ml:5, nombre:'Pack Classic', precio:20, frase:'Tres clásicos de diseñador: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-003','dia'], ['PF-011','noche'], ['PF-030','esp']] },
   { id:'premium', dis:1, ml:5, nombre:'Pack Premium', precio:25, frase:'Fresco de día, intenso de noche y elegante para una ocasión especial.', ps:[['PF-004','dia'], ['PF-002','noche'], ['PF-011','esp']] },
   { id:'legend', dis:1, ml:5, regalo:5, nombre:'Pack Legend', precio:30, frase:'Los más buscados: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-002','esp']] },
-  { id:'nueve', ml:10, nombre:'Pack Classic Árabe', precio:20, frase:'Limón y menta, manzana y canela, cardamomo y vainilla.', ps:[['PF-040','dia'], ['PF-069','noche'], ['PF-026','esp']] },
-  { id:'khamrah', ml:10, nombre:'Pack Premium Árabe', precio:20, frase:'Bergamota y yuzu, canela y praliné, incienso y tabaco.', ps:[['PF-006','dia'], ['PF-034','noche'], ['PF-036','cita']] },
-  { id:'supremo', ml:10, nombre:'Pack Legend Árabe', precio:25, frase:'Manzana y limón, coñac y toffee, piña y vainilla.', ps:[['PF-027','dia'], ['PF-049','noche'], ['PF-064','cita']] }
+  { id:'nueve', ml:10, nombre:'Pack Classic', precio:20, frase:'Limón y menta, manzana y canela, cardamomo y vainilla.', ps:[['PF-040','dia'], ['PF-069','noche'], ['PF-026','esp']] },
+  { id:'khamrah', ml:10, nombre:'Pack Premium', precio:20, frase:'Bergamota y yuzu, canela y praliné, incienso y tabaco.', ps:[['PF-006','dia'], ['PF-034','noche'], ['PF-036','cita']] },
+  { id:'supremo', ml:10, nombre:'Pack Legend', precio:25, frase:'Manzana y limón, coñac y toffee, piña y vainilla.', ps:[['PF-027','dia'], ['PF-049','noche'], ['PF-064','cita']] }
 ];
+const grupoDe = c => c.dis ? 'Diseñadores' : 'Árabes';
+const nomFijo = c => c.nombre + ' (' + grupoDe(c) + ')';   // en el pedido hay un Classic, un Premium y un Legend de cada grupo
 const regDe = c => c.regalo || FIJO_REGALO;
 const fijoOk = c => c.ps.every(x => BY_ID[x[0]] && BY_ID[x[0]].precios[c.ml] != null) && (!c.dis || PACKS.some(k => k.ml === c.ml));
 /* Packs completos que hay en el pedido. Varios packs comparten perfumes: se elige la combinación que más le ahorra al cliente. */
@@ -206,11 +208,11 @@ function buildMessage(st){
   L.push('', '', 'Productos:', '');
   its.forEach((i, n) => L.push((n + 1) + ') ' + i.p.marca + ' ' + i.p.modelo + ' - ' + nameOf(i.p, i.ml) + ' x' + i.q + ' - ' + money(i.total)));
   gift(its).list.filter(r => r.n).forEach(r => L.push(r.pack.nombre + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + r.pack.regalo + ' ml (' + (r.pack.cat ? 'perfume ' + CAT_ADJ[r.pack.cat] + ', ' : '') + 'la elige ' + CONFIG.tienda + ')'));
-  t.fj.forEach(r => L.push('Promo Elixir Pack - ' + r.c.nombre.replace(/^Pack /, '') + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + regDe(r.c) + ' ml (la elige ' + CONFIG.tienda + ')'));
+  t.fj.forEach(r => L.push('Promo Elixir Pack - ' + nomFijo(r.c).replace(/^Pack /, '') + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + regDe(r.c) + ' ml (la elige ' + CONFIG.tienda + ')'));
   L.push('');
   L.push('Subtotal: ' + money(t.sub));
   if(t.dtoP > 0) L.push('Rebaja Promo Elixir Pack: -' + money(t.dtoP));
-  t.fj.forEach(r => L.push('Rebaja Promo ' + r.c.nombre + (r.n > 1 ? ' x' + r.n : '') + ': -' + money(r.dto)));
+  t.fj.forEach(r => L.push('Rebaja Promo ' + nomFijo(r.c) + (r.n > 1 ? ' x' + r.n : '') + ': -' + money(r.dto)));
   if(CONFIG.itbms > 0) L.push('ITBMS (' + Math.round(CONFIG.itbms * 100) + '%): ' + money(t.tax));
   L.push(totalLabel(st) + ': ' + money(totalFinal(st)));
   if(f.notas.trim()) L.push('', 'Notas: ' + f.notas.trim().replace(/\s*\n\s*/g, ' '));
@@ -614,7 +616,7 @@ function renderCart(){
   $('#dfoot').hidden = empty;
   const g = gift(its);
   const giftLine = g.list.filter(r => r.n).map(r => '<li class="line gift"><p class="ln-name">Decant Sorpresa de ' + r.pack.regalo + ' ml × ' + r.n + (r.pack.cat ? ' · ' + esc(r.pack.cat) : '') + '</p><p class="ln-total">Gratis</p><p class="ln-size">' + esc(r.pack.nombre) + '. La fragancia la elige ' + CONFIG.tienda + '.</p></li>').join('')
-    + t.fj.map(r => '<li class="line gift"><p class="ln-name">Decant Sorpresa de ' + regDe(r.c) + ' ml × ' + r.n + '</p><p class="ln-total">Gratis</p><p class="ln-size">' + esc(r.c.nombre) + '. La fragancia la elige ' + CONFIG.tienda + '.</p></li>').join('');
+    + t.fj.map(r => '<li class="line gift"><p class="ln-name">Decant Sorpresa de ' + regDe(r.c) + ' ml × ' + r.n + '</p><p class="ln-total">Gratis</p><p class="ln-size">' + esc(nomFijo(r.c)) + '. La fragancia la elige ' + CONFIG.tienda + '.</p></li>').join('');
   const nd = $('#nudge');
   const nudges = g.list.filter(r => r.next && r.c > 0 && its.some(i => i.ml === r.pack.ml && packOk(r.pack, i.p)));
   if(nudges.length){
@@ -636,7 +638,7 @@ function renderCart(){
   $('#sum').innerHTML = '<div><dt>Subtotal</dt><dd>' + money(t.sub) + '</dd></div>'
     + g.list.filter(r => r.n).map(r => '<div><dt>' + esc(r.pack.nombre) + '</dt><dd>' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + '</dd></div>').join('')
     + (t.dtoP > 0 ? '<div><dt>Rebaja Promo Elixir Pack</dt><dd>−' + money(t.dtoP) + '</dd></div>' : '')
-    + t.fj.map(r => '<div><dt>Rebaja ' + esc(r.c.nombre) + (r.n > 1 ? ' × ' + r.n : '') + '</dt><dd>−' + money(r.dto) + '</dd></div>').join('')
+    + t.fj.map(r => '<div><dt>Rebaja ' + esc(nomFijo(r.c)) + (r.n > 1 ? ' × ' + r.n : '') + '</dt><dd>−' + money(r.dto) + '</dd></div>').join('')
     + (CONFIG.itbms > 0 ? '<div><dt>ITBMS (' + Math.round(CONFIG.itbms * 100) + '%)</dt><dd>' + money(t.tax) + '</dd></div>' : '')
     + (function(){ const ev = envioDe(state); return '<div><dt>Envío</dt><dd>' + (ev.tipo === 'retiro' ? 'No aplica' : 'Por confirmar') + '</dd></div>'; })();
   $('#tot').textContent = money(totalFinal(state));
@@ -831,7 +833,7 @@ $('#f-fuente').innerHTML = '<option value="">Elige una opción</option>' + FUENT
     if(PACKS.some(k => k.ids || k.ml !== 10 || k.regalo !== 2)){
       const fr = k => [...k.niveles].sort((a, b) => a.min - b.min).map(t => 'con ' + t.min + ' decants de ' + k.ml + ' ml' + (k.ids ? ' de los perfumes de la promo' : '') + ' recibes ' + dsc(t.muestras) + ' de ' + k.regalo + ' ml' + (k.desc > 0 ? ' y ' + money(k.desc) + ' menos en el total' : '')).join('; ');
       box.innerHTML = PACKS.map(k => '<p><b>' + esc(k.nombre) + ':</b> ' + esc(fr(k)) + '.</p>').join('') + '<p>El Decant Sorpresa siempre lo elige ' + esc(CONFIG.tienda) + '.</p>'
-        + (FIJOS.length ? '<p><b>Packs de diseñador:</b> 3 decants de 5 ml a precio especial: ' + esc(FIJOS.filter(c => c.dis && fijoOk(c)).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa gratis de ' + FIJO_REGALO + ' ml (de 5 ml en el Pack Legend).</p><p><b>Packs Árabes:</b> 3 decants de 10 ml a precio especial: ' + esc(FIJOS.filter(c => !c.dis).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa de ' + FIJO_REGALO + ' ml gratis.</p>' : '');
+        + (FIJOS.length ? '<p><b>Packs de diseñador:</b> 3 decants de 5 ml a precio especial: ' + esc(FIJOS.filter(c => c.dis && fijoOk(c)).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa gratis de ' + FIJO_REGALO + ' ml (de 5 ml en el Pack Legend de diseñador).</p><p><b>Packs Árabes:</b> 3 decants de 10 ml a precio especial: ' + esc(FIJOS.filter(c => !c.dis).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa de ' + FIJO_REGALO + ' ml gratis.</p>' : '');
       return;
     }
     let h = iguales
@@ -988,17 +990,17 @@ function comboCard(c, idx, ml){
   const nGift = r.reg.reduce((t, g) => t + g.n, 0);
   const mid = 1;
   const ids = r.ps.map(x => x.p.id), nt = !!(window.ELX_NT && ELX_NT.pack && ids.every(id => ELX_NT.has(id)));
-  return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(c.nombre) + '">'
-    + '<div class="cb-stage"' + (nt ? ' role="button" tabindex="0" aria-expanded="false" aria-label="Ver las notas de los 3 perfumes del ' + esc(c.nombre) + '"' : '') + '>'
+  return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(nomFijo(c)) + '">'
+    + '<div class="cb-stage"' + (nt ? ' role="button" tabindex="0" aria-expanded="false" aria-label="Ver las notas de los 3 perfumes del ' + esc(nomFijo(c)) + '"' : '') + '>'
     + '<span class="cb-fx" aria-hidden="true"></span>'
     + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + (regDe(c) > FIJO_REGALO ? '<br>de ' + regDe(c) + ' ml gratis' : '<br>de regalo') + '</span></span>' : '')
     + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
     + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
     + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
-    + '<div class="cb-pt" aria-hidden="true">' + esc(c.nombre) + '</div>'
+    + '<div class="cb-gp" aria-hidden="true">' + grupoDe(c) + '</div><div class="cb-pt" aria-hidden="true">' + esc(c.nombre) + '</div>'
     + (nt ? '<span class="cb-scrim" aria-hidden="true"></span>' + ELX_NT.pack(ids)  : '')
     + '</div>'
-    + '<div class="cb-body"><div><div class="cb-kick">' + (c.dis ? 'Promo Elixir Pack' : 'Pack Árabe') + '</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
+    + '<div class="cb-body"><div><div class="cb-kick">' + grupoDe(c) + '</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
     + (nGift || r.dto > 0 ? '<div class="cb-gift">' + CB_GIFT + '<span>' + (nGift ? '<b>+ ' + esc(regTx) + ' gratis</b> · lo elige ELIXIR' : '') + (r.dto > 0 ? (nGift ? '<br>' : '') + '<em>' + (nGift ? 'Además el' : 'El') + ' total baja ' + money(r.dto) + ' frente a comprarlos por separado.</em>' : '') + '</span></div>' : '')
     + '<div class="cb-szs' + (c5 && c10 ? '' : ' uno') + '" role="group" aria-label="Tamaño de los decants">' + (c5 && c10 ? sz(5, c5) + sz(10, c10) : sz(ml, r).replace('<span>Decants ', '<span>3 decants de ')) + '</div>'
