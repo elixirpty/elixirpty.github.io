@@ -54,9 +54,9 @@ const FIJOS = [
   { id:'classic', dis:1, ml:5, nombre:'Pack Classic', precio:20, frase:'Tres clásicos de diseñador: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-003','dia'], ['PF-011','noche'], ['PF-030','esp']] },
   { id:'premium', dis:1, ml:5, nombre:'Pack Premium', precio:25, frase:'Fresco de día, intenso de noche y elegante para una ocasión especial.', ps:[['PF-004','dia'], ['PF-002','noche'], ['PF-011','esp']] },
   { id:'legend', dis:1, ml:5, regalo:5, nombre:'Pack Legend', precio:30, frase:'Los más buscados: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-002','esp']] },
-  { id:'nueve', ml:10, nombre:'Pack 9AM a 9PM', precio:20, frase:'Limón y menta, manzana y canela, cardamomo y vainilla.', ps:[['PF-040','dia'], ['PF-069','noche'], ['PF-026','esp']] },
-  { id:'khamrah', ml:10, nombre:'Pack Khamrah', precio:20, frase:'Bergamota y yuzu, canela y praliné, incienso y tabaco.', ps:[['PF-006','dia'], ['PF-034','noche'], ['PF-036','cita']] },
-  { id:'supremo', ml:10, nombre:'Pack Supremo', precio:25, frase:'Manzana y limón, coñac y toffee, piña y vainilla.', ps:[['PF-027','dia'], ['PF-049','noche'], ['PF-064','cita']] }
+  { id:'nueve', ml:10, nombre:'Pack Classic Árabe', precio:20, frase:'Limón y menta, manzana y canela, cardamomo y vainilla.', ps:[['PF-040','dia'], ['PF-069','noche'], ['PF-026','esp']] },
+  { id:'khamrah', ml:10, nombre:'Pack Premium Árabe', precio:20, frase:'Bergamota y yuzu, canela y praliné, incienso y tabaco.', ps:[['PF-006','dia'], ['PF-034','noche'], ['PF-036','cita']] },
+  { id:'supremo', ml:10, nombre:'Pack Legend Árabe', precio:25, frase:'Manzana y limón, coñac y toffee, piña y vainilla.', ps:[['PF-027','dia'], ['PF-049','noche'], ['PF-064','cita']] }
 ];
 const regDe = c => c.regalo || FIJO_REGALO;
 const fijoOk = c => c.ps.every(x => BY_ID[x[0]] && BY_ID[x[0]].precios[c.ml] != null) && (!c.dis || PACKS.some(k => k.ml === c.ml));
