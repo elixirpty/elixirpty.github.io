@@ -862,5 +862,3 @@ a.ptag:hover{text-decoration:underline}
 /* Packs Árabes (precio fijo) */
 .cb-grp{grid-column:1/-1;text-align:center;margin:26px auto 2px;max-width:620px}
 .cb-szs.uno{grid-template-columns:minmax(0,1fr)}
-.cb-aho{padding:7px 12px;border-radius:10px;background:linear-gradient(135deg,#D4121F,#8E0A14);color:#fff;text-shadow:none}
-.cb-aho b{margin-left:6px;font-size:14px;letter-spacing:.02em}

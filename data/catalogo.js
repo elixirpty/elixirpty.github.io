@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-22T21:26:33Z",
+"actualizado": "2026-12-22T21:31:25Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -66,6 +66,5 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-061","sku":"ELX-VAL-061","marca":"Valentino","modelo":"Donna Born in Roma","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"foto":"fotos/PF-061-31702a57.webp"},
 {"id":"PF-003","sku":"ELX-VERS-001","marca":"Versace","modelo":"Eros - EDP","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":15},"inm":1}
 ],
-"packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"desc":1,"ids":["PF-001","PF-004","PF-003","PF-008","PF-011","PF-002"]},
-{"id":"promo10","cat":null,"nombre":"Promo Elixir Pack - Decants 10ml","niveles":[{"min":3,"muestras":1}],"ml":10,"regalo":5,"desc":2,"ids":["PF-001","PF-004","PF-003","PF-008","PF-011","PF-002"]} ]
+"packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"desc":1,"ids":["PF-001","PF-004","PF-003","PF-008","PF-011","PF-002"]} ]
 };
