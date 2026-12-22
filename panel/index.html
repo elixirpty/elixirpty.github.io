@@ -3882,11 +3882,11 @@ const ZONAS_DEF = [
   { id:'z2', nombre:'Zona 2 · Cercana', tarifa:4, sectores:['Betania', 'Pueblo Nuevo', 'Río Abajo', 'Albrook', 'Clayton', 'Ancón', 'Costa del Este', 'Juan Díaz', 'Pedregal'] },
   { id:'z3', nombre:'Zona 3 · Alejada', tarifa:5, sectores:['San Miguelito', 'Tocumen', '24 de Diciembre', 'Las Cumbres', 'Chilibre', 'Pacora'] }
 ];
-/* envíos al interior: [destino, Ferguson (aprox.), Uno Express de sucursal a sucursal] */
+/* envíos al interior: [destino, Ferguson (aprox.), Uno Express]; ambos de sucursal a sucursal */
 const INTERIOR = [['Resto de provincias', 5, 6.5], ['El Valle de Antón', 5, 7.5], ['Puerto Armuelles (Chiriquí)', 5, 7.5], ['Volcán (Chiriquí)', 5, 7.5], ['Chepo', 5, 8], ['Changuinola', 8, 8.5], ['Chiriquí Grande', 5, 8.5], ['Almirante', 5, 8.5], ['Pedasí', 5, 8.5]];
 const INT_OPTS = [['Ferguson', 1], ['Uno Express', 2]].map(([e, i]) => ({ empresa:e, items:INTERIOR.map(r => ({ v:e + ' · ' + r[0], monto:r[i] })) }));
 const interiorDe = sec => INT_OPTS.flatMap(g => g.items).find(x => x.v === sec) || null;
-const interiorTabla = () => '<details class="card fold" style="margin-top:12px"><summary>Precios de envío al interior</summary><div class="stack" style="font-size:13.5px">' + INTERIOR.map(r => '<div class="rowhead"><span>' + esc(r[0]) + '</span><span class="mono">F ' + money(r[1]) + ' · UE ' + money(r[2]) + '</span></div>').join('') + '<small style="color:var(--muted)">F: Ferguson (aprox.) · UE: Uno Express, de sucursal a sucursal.</small></div></details>';
+const interiorTabla = () => '<details class="card fold" style="margin-top:12px"><summary>Precios de envío al interior</summary><div class="stack" style="font-size:13.5px">' + INTERIOR.map(r => '<div class="rowhead"><span>' + esc(r[0]) + '</span><span class="mono">F ' + money(r[1]) + ' · UE ' + money(r[2]) + '</span></div>').join('') + '<small style="color:var(--muted)">F: Ferguson (aprox.) · UE: Uno Express. Ambos de sucursal a sucursal.</small></div></details>';
 const SECTOR_OTRO = '__otro';   // en el pedido guardado se escribe como "Otro"
 function zonasCfg() {
   const src = Array.isArray(C().zonas) ? C().zonas : ZONAS_DEF;
