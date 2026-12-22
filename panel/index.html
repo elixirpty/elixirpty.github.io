@@ -1554,7 +1554,7 @@ function orderFormHTML(d, edit) {
   <div class="g2"><label class="fld"><span>Canal</span><select id="of-canal" data-f="canal">${canales.map(c => opt(c, c, c === d.canal)).join('')}</select></label><label class="fld"><span>Código</span><input id="of-code" data-f="code" value="${esc(d.code)}"${edit ? ' readonly' : ''}></label></div>
   <h3>Entrega y pago</h3>
   <div class="g2"><label class="fld"><span>Entrega</span><select id="of-entrega" data-f="entrega">${opt('Domicilio', 'Domicilio', d.entrega === 'Domicilio')}${opt('Retiro', 'Retiro', d.entrega === 'Retiro')}</select></label><label class="fld"><span>Pago</span><select id="of-pago" data-f="pago">${opt('', 'Por definir', !d.pago)}${pagos.map(c => opt(c, c, c === d.pago)).join('')}</select></label></div>
-  <label class="fld" id="of-sectorbox"${d.entrega === 'Domicilio' ? '' : ' hidden'}><span>Sector (pone el envío de su zona)</span><select id="of-sector" data-f="sector">${sectorOpts(d)}</select></label>
+  <label class="fld" id="of-sectorbox"${d.entrega === 'Domicilio' ? '' : ' hidden'}><span>Sector o destino (el interior pone el precio)</span><select id="of-sector" data-f="sector">${sectorOpts(d)}</select></label>
   <div class="g2"><label class="fld"><span>Fecha de entrega</span><input id="of-fecha" data-f="fechaEntrega" type="date" value="${esc(d.fechaEntrega)}"></label><label class="fld"><span>Hora</span><input id="of-hora" data-f="horaEntrega" type="time" value="${esc(d.horaEntrega)}"></label></div>
   <h3>Productos</h3><div id="of-lines" class="stack"></div>
   <button class="btn line small" type="button" data-act="addLine" style="align-self:flex-start">${ic('plus')}Agregar producto</button>
@@ -3237,7 +3237,7 @@ VIEWS.entregas = function () {
         '<div style="display:flex;gap:6px;flex-wrap:wrap">' + chipEstado(o) + (saldo > 0.004 ? '<span class="chip bad">Cobrar ' + money(saldo) + '</span>' : '<span class="chip ok">Pagado</span>') + (conf ? '<span class="chip info">Confirmada</span>' : '') + '</div>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' + filaWa(o.tel, entregaMsg(o), conf ? 'line' : '', 'data-act="entConfirmar" data-id="' + esc(o.id) + '"', conf ? 'Confirmar otra vez' : 'Confirmar') + '<button class="btn small" type="button" data-act="entEntregado" data-id="' + esc(o.id) + '">' + ic('check') + 'Entregado</button><button class="btn ghost small" type="button" data-act="openOrder" data-id="' + esc(o.id) + '">Ver pedido</button></div></div>';
     }).join('') + '</div><div class="card stack" style="margin-top:12px"><div class="rowhead"><b>Por cobrar en esta lista</b><b class="mono">' + money(tot) + '</b></div><button class="btn line" type="button" data-act="entRuta">' + ic('copy') + 'Copiar ruta del día</button><button class="btn ghost small" type="button" data-act="openZonas" style="align-self:flex-start">' + ic('truck') + 'Zonas y tarifas de envío</button></div>'
-      : '<div class="card empty" style="margin-top:10px"><b>Sin entregas aquí</b>No tienes pedidos por entregar en esta fecha.</div><button class="btn ghost small" type="button" data-act="openZonas" style="margin-top:10px">' + ic('truck') + 'Zonas y tarifas de envío</button>');
+      : '<div class="card empty" style="margin-top:10px"><b>Sin entregas aquí</b>No tienes pedidos por entregar en esta fecha.</div><button class="btn ghost small" type="button" data-act="openZonas" style="margin-top:10px">' + ic('truck') + 'Zonas y tarifas de envío</button>') + interiorTabla();
 };
 Object.assign(ACT_NEG, {
   entF: el => { S.entF = el.dataset.k; render(); },
@@ -3882,6 +3882,11 @@ const ZONAS_DEF = [
   { id:'z2', nombre:'Zona 2 · Cercana', tarifa:4, sectores:['Betania', 'Pueblo Nuevo', 'Río Abajo', 'Albrook', 'Clayton', 'Ancón', 'Costa del Este', 'Juan Díaz', 'Pedregal'] },
   { id:'z3', nombre:'Zona 3 · Alejada', tarifa:5, sectores:['San Miguelito', 'Tocumen', '24 de Diciembre', 'Las Cumbres', 'Chilibre', 'Pacora'] }
 ];
+/* envíos al interior: [destino, Ferguson (aprox.), Uno Express de sucursal a sucursal] */
+const INTERIOR = [['Resto de provincias', 5, 6.5], ['El Valle de Antón', 5, 7.5], ['Puerto Armuelles (Chiriquí)', 5, 7.5], ['Volcán (Chiriquí)', 5, 7.5], ['Chepo', 5, 8], ['Changuinola', 8, 8.5], ['Chiriquí Grande', 5, 8.5], ['Almirante', 5, 8.5], ['Pedasí', 5, 8.5]];
+const INT_OPTS = [['Ferguson', 1], ['Uno Express', 2]].map(([e, i]) => ({ empresa:e, items:INTERIOR.map(r => ({ v:e + ' · ' + r[0], monto:r[i] })) }));
+const interiorDe = sec => INT_OPTS.flatMap(g => g.items).find(x => x.v === sec) || null;
+const interiorTabla = () => '<details class="card fold" style="margin-top:12px"><summary>Precios de envío al interior</summary><div class="stack" style="font-size:13.5px">' + INTERIOR.map(r => '<div class="rowhead"><span>' + esc(r[0]) + '</span><span class="mono">F ' + money(r[1]) + ' · UE ' + money(r[2]) + '</span></div>').join('') + '<small style="color:var(--muted)">F: Ferguson (aprox.) · UE: Uno Express, de sucursal a sucursal.</small></div></details>';
 const SECTOR_OTRO = '__otro';   // en el pedido guardado se escribe como "Otro"
 function zonasCfg() {
   const src = Array.isArray(C().zonas) ? C().zonas : ZONAS_DEF;
@@ -3893,9 +3898,10 @@ function zonaDeSector(sec) {
   return null;
 }
 function sectorOpts(d) {
-  const zs = zonasCfg(), s = d.sector || '', suelto = s && s !== SECTOR_OTRO && !zonaDeSector(s);
+  const zs = zonasCfg(), s = d.sector || '', suelto = s && s !== SECTOR_OTRO && !zonaDeSector(s) && !interiorDe(s);
   return opt('', 'Sin definir', !s)
     + zs.map(z => `<optgroup label="${esc(z.nombre)}">${z.sectores.map(x => opt(x, x, x === s)).join('')}</optgroup>`).join('')
+    + INT_OPTS.map(g => `<optgroup label="Interior · ${g.empresa}">${g.items.map(x => opt(x.v, x.v + ' (' + money(x.monto) + ')', x.v === s)).join('')}</optgroup>`).join('')
     + (suelto ? opt(s, s + ' (ya no está en las zonas)', true) : '')
     + opt(SECTOR_OTRO, 'Otro sector o fuera de la ciudad (cotizar)', s === SECTOR_OTRO);
 }
@@ -3903,7 +3909,10 @@ function sectorOpts(d) {
 const sectorTxt = o => o && o.sector ? (o.sector === 'Otro' ? 'Otro sector' : o.sector) : '';
 function envPonerEnvio(d, monto) { d.envio = monto; const i = document.getElementById('of-envio'); if (i) i.value = monto || ''; }
 /* el envío ya no se calcula por zona: varía según el delivery y la distancia, y se escribe a mano en cada pedido */
-function envSector(d) { if (d.entrega !== 'Domicilio' && num(d.envio) > 0) envPonerEnvio(d, 0); }
+function envSector(d) {
+  if (d.entrega !== 'Domicilio') { if (num(d.envio) > 0) envPonerEnvio(d, 0); return; }
+  const x = interiorDe(d.sector); if (x) envPonerEnvio(d, x.monto);
+}
 function envInput(el, ev) {
   const f = el.dataset && el.dataset.f; if (!f || !FORM) return false;
   if (FORM.kind === 'order' && f === 'sector') {

@@ -854,3 +854,7 @@ a.ptag:hover{text-decoration:underline}
 .vial.nt .nt-sc{transform:none}
 .vial.nt .nt-st.is-open .nt-sc{transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
 .top{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,5,5,.96)}
+.prose table.envios{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:14.5px}
+.prose table.envios th,.prose table.envios td{padding:8px 6px;border-bottom:1px solid rgba(212,175,55,.22);text-align:right;color:var(--muted);font-weight:400}
+.prose table.envios th:first-child{text-align:left;color:var(--ink)}
+.prose table.envios thead th{color:var(--gold-hi);font-weight:600}
