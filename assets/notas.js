@@ -104,7 +104,7 @@
      El de la izquierda solo por su izquierda, el del centro por ambos lados (un poco más arriba, para asomar entre los frascos) y el de la derecha solo por su derecha.
      Tamaños en unidades de --bx (alto de la caja del escenario; 204 es la medida de diseño). La posición horizontal la fija app.js al abrir, con la medida real de cada frasco. */
   var REF = 204, TUCK = 14, NOTCH = 'PF-003';
-  var AR = { 'PF-001':[0.54, 0.58], 'PF-004':[0.47, 0.45], 'PF-003':[0.53, 0.38], 'PF-008':[0.61, 0.6], 'PF-011':[0.9, 0.69], 'PF-002':[0.49, 0.58] };   /* ancho / alto de la imagen izq y der */
+  var AR = { 'PF-001':[0.54, 0.58], 'PF-004':[0.47, 0.45], 'PF-003':[0.53, 0.38], 'PF-008':[0.61, 0.6], 'PF-011':[0.9, 0.69], 'PF-002':[0.49, 0.58], 'PF-040':[0.39, 0.49], 'PF-069':[0.47, 0.46], 'PF-026':[0.49, 0.56], 'PF-006':[0.42, 0.43], 'PF-034':[0.48, 0.6], 'PF-036':[0.33, 0.44], 'PF-027':[0.42, 0.49], 'PF-049':[0.44, 0.44], 'PF-064':[0.47, 0.42] };   /* ancho / alto de la imagen izq y der */
   function r4(v){ return Math.round(v * 10000) / 10000; }
   function pack(ids){
     var out = '';
