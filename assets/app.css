@@ -901,3 +901,5 @@ a.ptag:hover{text-decoration:underline}
 .cb-stage{height:calc(62px + var(--bx) + var(--fl))}
 /* Escríbenos en verde WhatsApp sobre negro */
 .fab,.fab:hover{color:var(--wa);border-color:var(--wa)}
+/* Capas de notas que aún no cargan: sin recuadro blanco */
+.nt-st img:not([src]),img[data-src]:not([src]){opacity:0!important;visibility:hidden}
