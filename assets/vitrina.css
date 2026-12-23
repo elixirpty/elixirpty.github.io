@@ -46,3 +46,13 @@
 @media (max-width:380px){.vit-b a{text-decoration:none;padding:9px 14px;font-size:11px;letter-spacing:.12em}.vit-t{font-size:26px}.vit-d{font-size:12px}}
 @media (min-width:760px){.vit{height:440px}.vit-row{inset:22px 22% 64px}.vit-bottle{top:10%;height:58%}.vit-t{font-size:38px}}
 @media (prefers-reduced-motion:reduce){.nich:after,.nich img{transition:none}.vit-row,.vit-txt{transition:none}}
+
+/* Teléfono: las 3 vitrinas siempre iluminadas (sin cursor no hay «pasar por encima»). La que se toca resalta con borde dorado. En computadora se siguen encendiendo con el cursor. */
+@media (hover:none),(max-width:640px){
+.nich:before,.nich:after{opacity:1}
+.nich img{filter:drop-shadow(0 12px 14px rgba(0,0,0,.7)) brightness(1) saturate(1)}
+.nich .lbl,.nich:not(:hover):not(.lit) .lbl{color:#f8e2a0}
+.nich.soon:after{opacity:.55}
+.nich.soon img{filter:drop-shadow(0 12px 14px rgba(0,0,0,.7)) brightness(.75) saturate(.85)}
+.nich.lit{box-shadow:0 0 0 2px #f9dc8a,0 0 26px rgba(255,214,140,.7)}
+}
