@@ -1250,9 +1250,12 @@ function enFecha(o) {
   if (d === 'mes') return f >= monthStart(hoy) && f <= hoy;
   return true;
 }
+/* Pedidos ordenados por tipo: perfumes (frasco), decants, promos y regalías */
+const TIPO_FILTRO = [['PER', 'Perfumes'], ['DEC', 'Decants'], ['PRO', 'Promos'], ['REG', 'Regalías']];
+const enTipo = o => !S.tPed || S.tPed === 'todos' || tipoPedido(o) === S.tPed;
 function pedidosFiltrados() {
   const q = norm(S.qPed);
-  let l = S.pedidos.filter(o => enEstado(o, S.fPed) && enFecha(o));
+  let l = S.pedidos.filter(o => enEstado(o, S.fPed) && enFecha(o) && enTipo(o));
   if (q) l = l.filter(o => norm([nomC(o), o.code, o.tel, resumenItems(o)].join(' ')).includes(q));
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';   // lo pendiente se despacha por orden de llegada: primero el que llegó antes
   return l.sort((a, b) => (asc ? (a.fecha || '').localeCompare(b.fecha || '') : (b.fecha || '').localeCompare(a.fecha || '')) || cmpLlegada(a, b));   // los días, del más viejo (pendientes) o del más nuevo (resto); dentro de cada día, N.º 1, 2, 3…
@@ -1266,18 +1269,19 @@ function fechaTitulo(f) {
 const nPed = n => n + (n === 1 ? ' pedido' : ' pedidos');
 function pedList() {
   const l = pedidosFiltrados();
-  if (!l.length) return '<div class="card empty"><b>' + (S.qPed ? 'Sin resultados' : 'Aquí no hay pedidos') + '</b>' + (S.qPed ? 'Prueba con otro nombre o código.' : (S.dPed && S.dPed !== 'todas' ? 'No hay pedidos en esas fechas. Prueba con “Todas”.' : 'Registra uno con “Nuevo pedido” o pega el mensaje de WhatsApp.')) + '</div>';
-  const grupos = [];
-  l.forEach(o => { const f = o.fecha || ''; let g = grupos[grupos.length - 1]; if (!g || g.f !== f) { g = { f, os:[] }; grupos.push(g); } g.os.push(o); });
+  if (!l.length) return '<div class="card empty"><b>' + (S.qPed ? 'Sin resultados' : 'Aquí no hay pedidos') + '</b>' + (S.qPed ? 'Prueba con otro nombre o código.' : S.tPed && S.tPed !== 'todos' ? 'No hay pedidos de este tipo con ese estado y fecha. Prueba con “Todos”.' : (S.dPed && S.dPed !== 'todas' ? 'No hay pedidos en esas fechas. Prueba con “Todas”.' : 'Registra uno con “Nuevo pedido” o pega el mensaje de WhatsApp.')) + '</div>';
+  const porDia = os => { const grupos = []; os.forEach(o => { const f = o.fecha || ''; let g = grupos[grupos.length - 1]; if (!g || g.f !== f) { g = { f, os:[] }; grupos.push(g); } g.os.push(o); }); return grupos; };
   const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, o => num(o.total)), abon = sum(vivos, o => num(o.pagado)), deb = sum(vivos, o => payInfo(o).saldo);
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';
+  const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
   return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + (asc ? '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">Por orden de llegada: cada día empieza en N.º 1, el primer pedido que llegó y el primero que hay que despachar.</div>' : '') +
-    grupos.map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
+    (asc || (S.tPed && S.tPed !== 'todos') ? diasHTML(l) : TIPO_FILTRO.map(([k, n]) => { const os = l.filter(o => tipoPedido(o) === k), v = os.filter(o => o.estado !== 'Cancelado'); return os.length ? '<h2 class="sec">' + n + ' · ' + nPed(os.length) + ' · ' + money(sum(v, o => num(o.total))) + '</h2>' + diasHTML(os) : ''; }).join(''));
 }
 function pedFiltrosHTML() {
-  const enF = S.pedidos.filter(enFecha);
-  return '<div class="seg" style="margin-top:14px;flex-wrap:wrap;overflow:visible" role="group" aria-label="Filtrar pedidos">' + FILTROS_PED.map(([k, l]) => { const n = enF.filter(o => enEstado(o, k)).length; return '<button type="button" data-act="fPed" data-k="' + k + '" aria-pressed="' + (S.fPed === k) + '">' + l + ' <span class="mono" style="opacity:.75">' + n + '</span></button>'; }).join('') + '</div>' +
+  const enF = S.pedidos.filter(o => enFecha(o) && enTipo(o)), enE = S.pedidos.filter(o => enFecha(o) && enEstado(o, S.fPed)), tp = S.tPed || 'todos';
+  return '<div class="seg" style="margin-top:14px;flex-wrap:wrap;overflow:visible" role="group" aria-label="Filtrar por tipo de pedido">' + [['todos', 'Todos los tipos']].concat(TIPO_FILTRO).map(([k, l]) => '<button type="button" data-act="tPed" data-k="' + k + '" aria-pressed="' + (tp === k) + '">' + l + ' <span class="mono" style="opacity:.75">' + (k === 'todos' ? enE.length : enE.filter(o => tipoPedido(o) === k).length) + '</span></button>').join('') + '</div>' +
+    '<div class="seg" style="margin-top:8px;flex-wrap:wrap;overflow:visible" role="group" aria-label="Filtrar pedidos">' + FILTROS_PED.map(([k, l]) => { const n = enF.filter(o => enEstado(o, k)).length; return '<button type="button" data-act="fPed" data-k="' + k + '" aria-pressed="' + (S.fPed === k) + '">' + l + ' <span class="mono" style="opacity:.75">' + n + '</span></button>'; }).join('') + '</div>' +
     '<div class="seg" style="margin-top:8px" role="group" aria-label="Filtrar por fecha">' + FECHAS_PED.map(([k, l]) => '<button type="button" data-act="dPed" data-k="' + k + '" aria-pressed="' + ((S.dPed || 'todas') === k) + '">' + l + '</button>').join('') + '</div>';
 }
 VIEWS.pedidos = function () {
@@ -4966,7 +4970,7 @@ function wsEsperar() {
 }
 Object.assign(ACT_NEG, {
   wsTraer: () => { WS_OFF = false; return wsTraer(true); },
-  verNuevos: () => { const l = sinVer(); if (l.length === 1) openOrder(l[0].id); else { S.fPed = 'activos'; S.dPed = 'todas'; S.qPed = ''; goTab('pedidos'); } },
+  verNuevos: () => { const l = sinVer(); if (l.length === 1) openOrder(l[0].id); else { S.fPed = 'activos'; S.dPed = 'todas'; S.tPed = 'todos'; S.qPed = ''; goTab('pedidos'); } },
   enviarMsg: async el => {
     const id = el.dataset.id, k = val('wa-tpl'), texto = String(val('wa-txt') || '').replace(/\r/g, '').trim(), llave = id + ':' + k;
     if (!texto) return toast('Escribe el mensaje.');
@@ -5161,7 +5165,7 @@ const ACT = {
   tab: el => goTab(el.dataset.k),
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
   closeSheet,
-  fPed: el => { S.fPed = el.dataset.k; render(); },
+  fPed: el => { S.fPed = el.dataset.k; render(); }, tPed: el => { S.tPed = el.dataset.k; render(); },
   dPed: el => { S.dPed = el.dataset.k; render(); },
   periodo: el => { S.periodo = el.dataset.k; render(); },
 
