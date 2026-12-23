@@ -903,3 +903,10 @@ a.ptag:hover{text-decoration:underline}
 .fab,.fab:hover{color:var(--wa);border-color:var(--wa)}
 /* Capas de notas que aún no cargan: sin recuadro blanco */
 .nt-st img:not([src]),img[data-src]:not([src]){opacity:0!important;visibility:hidden}
+/* Catálogo: 2 por fila en teléfono, 3 en tableta o ventana angosta y 4 en computadora. minmax(0,…) evita que las fotos ensanchen la tarjeta */
+@media (min-width:640px){
+#grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+#grid .card{min-width:0}#grid .card img{max-width:100%}
+.wrap:has(#grid){max-width:1240px}
+}
+@media (min-width:900px){#grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
