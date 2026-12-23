@@ -145,21 +145,23 @@ function hoy(){
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-/* Código del pedido: ELX-DEC-001, 002, 003… El número consecutivo se pide a un contador en línea justo al enviar el pedido
-   (así no se gastan números si el cliente no envía). Si el contador no responde, se usa un código de respaldo (ELX-DEC-R…)
+/* Código del pedido: ELX-DEC-001 (decants), ELX-PRO-001 (promos) o ELX-PER-001 (frascos), cada tipo con su cuenta. El número consecutivo se pide a un contador en línea justo al enviar el pedido
+   (así no se gastan números si el cliente no envía). Si el contador no responde, se usa un código de respaldo (ELX-DEC-R…, ELX-PRO-R…)
    para no perder el pedido. */
-const CODE_API = 'https://abacus.jasoncameron.dev/hit/elixirpty-pedidos/dec';
-function codigoRespaldo(){ return 'ELX-DEC-R' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X'); }
-async function asignarCodigo(){
+const CODE_API = 'https://abacus.jasoncameron.dev/hit/elixirpty-pedidos/';
+const CODE_MAS = { DEC:1, PRO:0, PER:0 };   // el DEC 001 ya está usado (primera venta); el panel usa los mismos contadores
+function tipoCodigo(its){ return fijosDe(its).length || gift(its).n ? 'PRO' : (its.some(i => Number(i.ml) >= 100) ? 'PER' : 'DEC'); }
+function codigoRespaldo(tipo){ return 'ELX-' + tipo + '-R' + Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'X'); }
+async function asignarCodigo(tipo){
   let timer;
   try {
     const ctl = new AbortController(); timer = setTimeout(() => ctl.abort(), 6000);
-    const r = await fetch(CODE_API, { signal: ctl.signal, cache: 'no-store' });
-    const n = parseInt((await r.json()).value, 10);
-    if(r.ok && n > 0 && n < 100000) return 'ELX-DEC-' + String(n).padStart(3, '0');
+    const r = await fetch(CODE_API + tipo.toLowerCase() + '-v2', { signal: ctl.signal, cache: 'no-store' });
+    const n = parseInt((await r.json()).value, 10) + CODE_MAS[tipo];
+    if(r.ok && n > 0 && n < 100000) return 'ELX-' + tipo + '-' + String(n).padStart(3, '0');
   } catch(e) {}
   finally { clearTimeout(timer); }
-  return codigoRespaldo();
+  return codigoRespaldo(tipo);
 }
 function fmtFecha(v){
   if(!v) return '';
@@ -774,7 +776,7 @@ $('#send').addEventListener('click', async e => {
   enviando = true;
   const btn = $('#send'), txt = btn.textContent;
   btn.textContent = 'Preparando tu pedido…'; btn.setAttribute('aria-busy', 'true');
-  state.code = await asignarCodigo();
+  state.code = await asignarCodigo(tipoCodigo(cartItems(state.cart)));
   LS.set('elx_code', state.code);
   updateSend();
   btn.textContent = txt; btn.removeAttribute('aria-busy');

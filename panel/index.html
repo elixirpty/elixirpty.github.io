@@ -963,10 +963,35 @@ function fotoVista(p) { const n = p && window.ELIXIR_NOTAS && window.ELIXIR_NOTA
 function thumb(p, big, raw) { const src = raw ? fotoSrc(p) : fotoVista(p); return '<span class="thumb' + (big ? ' big' : '') + '">' + (src ? '<img src="' + esc(src) + '" alt="">' : ic('vial')) + '</span>'; }
 const uid = pre => pre + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
 function nextPerfumeId() { let m = 0; S.perfumes.forEach(p => { const k = /^PF-(\d+)$/.exec(p.id); if (k) m = Math.max(m, +k[1]); }); return 'PF-' + String(m + 1).padStart(3, '0'); }
-// Códigos consecutivos y ordenados: clientes CLIENT-001, proveedores PROV-001, pedidos ELX-DEC-001 (decants) y ELX-PAR-001 (perfumes), cada tipo con su propia cuenta
+// Códigos consecutivos y ordenados: clientes CLIENT-001, proveedores PROV-001, pedidos ELX-DEC-001 (decants), ELX-PER-001 (frascos sellados) y ELX-PRO-001 (promos), cada tipo con su propia cuenta
 function nextId(col, prefix) { let m = 0; const re = new RegExp('^' + prefix + '-(\\d+)$'); (S[col] || []).forEach(x => { const k = re.exec(x.id || ''); if (k) m = Math.max(m, +k[1]); }); return prefix + '-' + String(m + 1).padStart(3, '0'); }
 function nextCodigo(tipo) { let m = 0; const re = new RegExp('^ELX-' + tipo + '-(\\d+)$'); (S.pedidos || []).forEach(o => { const k = re.exec(o.code || o.id || ''); if (k) m = Math.max(m, +k[1]); }); return 'ELX-' + tipo + '-' + String(m + 1).padStart(3, '0'); }
-const tipoPedido = items => (items || []).some(i => num(i.ml) >= 100) ? 'PAR' : 'DEC';
+const TIPOS_PED = { DEC:'Decants', PER:'Frasco sellado', PRO:'Promo' };
+// Packs a precio fijo de la página (los mismos de FIJOS en assets/app.js): si cambian allá, cámbialos aquí. Cada uno lleva un decant de cada perfume.
+const PACKS_FIJOS = [[5, 'PF-003', 'PF-011', 'PF-030'], [5, 'PF-004', 'PF-002', 'PF-011'], [5, 'PF-001', 'PF-008', 'PF-002'], [10, 'PF-040', 'PF-069', 'PF-026'], [10, 'PF-006', 'PF-034', 'PF-036'], [10, 'PF-027', 'PF-049', 'PF-064']];
+// Promo si lleva muestra de regalo o un pack completo; si no, frasco sellado o decants.
+function tipoPedido(o) {
+  const its = ((o && o.items) || []).filter(i => num(i.qty) > 0);
+  if (((o && o.muestras) || []).length || PACKS_FIJOS.some(k => k.slice(1).every(id => its.some(i => i.perfumeId === id && num(i.ml) === k[0])))) return 'PRO';
+  return its.some(i => num(i.ml) >= 100) ? 'PER' : 'DEC';
+}
+const tipoDraft = d => TIPOS_PED[d._tipo] ? d._tipo : tipoPedido(d);
+// La página y el panel toman el número del mismo contador en línea, para que no se repitan. Sin internet se usa el siguiente del panel.
+// DEC empieza en 002: el 001 es la primera venta. Los mismos nombres y ajuste están en assets/app.js.
+const CONT_URL = 'https://abacus.jasoncameron.dev/hit/elixirpty-pedidos/', CONT_MAS = { DEC:1, PRO:0 };
+async function codigoNuevo(tipo) {
+  const loc = nextCodigo(tipo), min = +loc.split('-')[2];
+  if (CONT_MAS[tipo] === undefined) return loc;   // los frascos solo se anotan en el panel
+  try {
+    for (let k = 0; k < 6; k++) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+      let n = 0; try { const r = await fetch(CONT_URL + tipo.toLowerCase() + '-v2', { signal:ctl.signal, cache:'no-store' }); if (r.ok) n = parseInt((await r.json()).value, 10) + CONT_MAS[tipo]; } finally { clearTimeout(t); }
+      if (!(n > 0 && n < 100000)) break;
+      if (n >= min) return 'ELX-' + tipo + '-' + String(n).padStart(3, '0');
+    }
+  } catch (e) {}
+  return loc;
+}
 function newCode() { return nextCodigo('DEC'); }
 
 /* ================= Base de datos ================= */
@@ -1547,11 +1572,13 @@ function orderFormHTML(d, edit) {
   return `<div class="form">${errBox()}
   ${edit ? '' : `<details class="fold" id="of-paste-box"><summary>Pegar mensaje de WhatsApp ${ic('clip')}</summary><div class="stack"><label class="fld"><span>Mensaje del cliente</span><textarea id="of-paste" rows="6" placeholder="Pega aquí el pedido que llegó desde la página web"></textarea></label><button class="btn line small" type="button" data-act="pasteFill">Rellenar el pedido</button><div id="of-pnote"></div></div></details>`}
   <h3>Cliente</h3>
+  ${!edit && S.clientes.length ? `<label class="fld"><span>¿Ya te compró antes? Búscalo por su nombre</span><input id="of-clibus" type="search" placeholder="Nombre, apellido o WhatsApp" autocomplete="off"></label><div id="of-clires"></div>` : ''}
   <div class="g2"><label class="fld"><span>Nombre</span><input id="of-nombre" data-f="nombre" value="${esc(d.nombre)}" autocomplete="off"></label><label class="fld"><span>Apellido</span><input id="of-apellido" data-f="apellido" value="${esc(d.apellido || '')}" autocomplete="off"></label></div>
   <div class="g2"><label class="fld"><span>WhatsApp</span><input id="of-tel" data-f="tel" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6200-3794"></label></div>
   <div id="of-cli-note"></div>
   <details class="fold" id="of-cli-more"${d.correo || d.fuente ? ' open' : ''}><summary>Más datos del cliente ${ic('clip')}</summary><div class="stack"><label class="fld"><span>Provincia</span><select id="of-prov" data-f="provincia">${PROVINCIAS.map(x => opt(x, x, x === (d.provincia || PROVINCIAS[0]))).join('')}</select></label><label class="fld"><span>Correo</span><input id="of-correo" data-f="correo" type="email" inputmode="email" value="${esc(d.correo || '')}" autocomplete="off"></label><label class="fld"><span>Canal de captación</span><select id="of-fuente" data-f="fuente">${opt('', 'Sin definir', !d.fuente)}${(FUENTES.includes(d.fuente) || !d.fuente ? FUENTES : FUENTES.concat([d.fuente])).map(x => opt(x, x, x === d.fuente)).join('')}</select></label><label class="fld"><span>Referido por</span><input id="of-ref" data-f="referido" value="${esc(d.referido || '')}" placeholder="Quién nos recomendó" autocomplete="off"></label></div></details>
-  <div class="g2"><label class="fld"><span>Canal</span><select id="of-canal" data-f="canal">${canales.map(c => opt(c, c, c === d.canal)).join('')}</select></label><label class="fld"><span>Código</span><input id="of-code" data-f="code" value="${esc(d.code)}"${edit ? ' readonly' : ''}></label></div>
+  <div class="g2"><label class="fld"><span>Canal</span><select id="of-canal" data-f="canal">${canales.map(c => opt(c, c, c === d.canal)).join('')}</select></label><label class="fld"><span>Código</span><input id="of-code" data-f="code" value="${esc(d.code)}" autocomplete="off"></label></div>
+  ${edit ? '' : `<label class="fld"><span>Tipo de pedido</span><select id="of-tipo" data-f="tipo">${opt('', 'Automático', !d._tipo)}${Object.keys(TIPOS_PED).map(k => opt(k, TIPOS_PED[k] + ' (' + k + ')', k === d._tipo)).join('')}</select></label>`}
   <h3>Entrega y pago</h3>
   <div class="g2"><label class="fld"><span>Entrega</span><select id="of-entrega" data-f="entrega">${opt('Domicilio', 'Domicilio', d.entrega === 'Domicilio')}${opt('Retiro', 'Retiro', d.entrega === 'Retiro')}</select></label><label class="fld"><span>Pago</span><select id="of-pago" data-f="pago">${opt('', 'Por definir', !d.pago)}${pagos.map(c => opt(c, c, c === d.pago)).join('')}</select></label></div>
   <label class="fld" id="of-sectorbox"${d.entrega === 'Domicilio' ? '' : ' hidden'}><span>Sector o destino (el interior pone el precio)</span><select id="of-sector" data-f="sector">${sectorOpts(d)}</select></label>
@@ -1604,6 +1631,7 @@ function renderMuestras() {
 function updateTotals() {
   const d = FORM.d, o = buildOrder(d), cfg = C(), sdo = r2(num(o.total) - num(o.pagado));
   $('#of-tot').innerHTML = `<div><span>Subtotal</span><b>${money(o.subtotal)}</b></div>${o.descuento ? `<div><span>Descuento</span><b>-${money(o.descuento)}</b></div>` : ''}${cfg.itbms > 0 ? `<div><span>ITBMS (${Math.round(cfg.itbms * 100)}%)</span><b>${money(o.itbms)}</b></div>` : ''}<div><span>Envío</span><b>${o.envio ? money(o.envio) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(o.total)}</b></div><div class="abo"><span>Abonado</span><b>${money(o.pagado)}</b></div><div class="sal ${sdo > 0.004 ? 'due' : 'fin'}"><span>${sdo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${sdo > 0.004 ? money(sdo) : 'Pagado'}</b></div><div><span>Ganancia estimada</span><b>${money(o.ganancia)}</b></div>`;
+  const ce = $('#of-code'); if (ce && !FORM.edit && !d._codeMan) { d.code = nextCodigo(tipoDraft(d)); ce.value = d.code; }
   const di = $('#of-desc'); if (di) { const ro = !!o.cupon; di.readOnly = ro; if (ro) di.value = o.descuento || ''; }
   // advertencias de stock
   const prior = FORM.edit ? S.pedidos.find(x => x.id === d.id) : null;
@@ -1626,19 +1654,31 @@ async function saveOrder() {
   if (!o.items.length) return showErr('Agrega al menos un producto.');
   const sinPrecio = d.items.find(i => num(i.qty) > 0 && num(i.precio) <= 0);
   if (sinPrecio) return showErr('Falta el precio de ' + nombreP(perfumeById(sinPrecio.perfumeId)) + '. Ponlo aquí o define el precio en Catálogo.');
+  const viejo = FORM.edit ? S.pedidos.find(x => x.id === d.id) : null;
+  if (viejo) {   // editar: si ella cambia el código, el pedido se guarda con el nuevo y se quita el anterior
+    o.code = String(o.code || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '') || viejo.code || viejo.id;
+    if (o.code === (viejo.code || viejo.id)) o.id = viejo.id;
+    else { if (S.pedidos.some(x => x.id === o.code || x.code === o.code)) return showErr('Ya existe un pedido con el código ' + o.code + '.', 'of-code'); o.id = o.code; }
+  }
   if (!FORM.edit) {
-    if (!d._codeMan) o.code = nextCodigo(tipoPedido(o.items));   // ELX-DEC-001 si es decant, ELX-PAR-001 si es perfume
+    if (FORM.guardando) return;
+    FORM.guardando = true; const F0 = FORM;
+    try { if (!d._codeMan) o.code = await codigoNuevo(tipoDraft(d)); } finally { F0.guardando = false; }
+    if (FORM !== F0) return;
     o.code = String(o.code || '').replace(/[^A-Za-z0-9._-]/g, '') || newCode();
     if (S.pedidos.some(x => x.id === o.code)) return showErr('Ya existe un pedido con el código ' + o.code + '. Cámbialo o ábrelo desde Pedidos.', 'of-code');
     o.id = o.code;
   }
-  const prev = FORM.edit ? S.pedidos.find(x => x.id === o.id) : null;
-  if (o.cupon && (!prev || prev.cupon !== o.cupon)) { const v = cuponValidar(o.cupon, Object.assign({}, d, { id:FORM.edit ? o.id : '' }), o.subtotal); if (!v.ok) return showErr(v.msg, 'of-cupon'); }
+  const prev = viejo;
+  if (o.cupon && (!prev || prev.cupon !== o.cupon)) { const v = cuponValidar(o.cupon, Object.assign({}, d, { id:viejo ? viejo.id : '' }), o.subtotal); if (!v.ok) return showErr(v.msg, 'of-cupon'); }
   if (prev && prev.creado) o.creado = prev.creado; else o.creado = Date.now();
   if (!prev) o.recibido = o.creado;   // pedido anotado a mano: llega cuando se anota
   if (prev) ['origen', 'visto', 'avisoConf', 'avisoVia', 'avisoT', 'avisoDuda', 'msgsEnv', 'msgKey', 'recibido', 'chatId', 'cid'].forEach(k => { if (prev[k] !== undefined) o[k] = prev[k]; });   // marcas del chatbot y de los avisos no se pierden al editar
-  const cid = clienteIdDe(o); if (cid) o.clienteId = cid;
-  const ok = await saveDoc('pedidos', o);
+  const elegido = d._cid || (prev && norm(nomC(prev)) === norm(nomC(o)) ? prev.clienteId : '');
+  const cid = elegido && S.clientes.some(c => c.id === elegido) ? elegido : clienteIdDe(o); if (cid) o.clienteId = cid;
+  const mueve = viejo && viejo.id !== o.id;
+  const ok = await saveDoc('pedidos', mueve ? Object.assign({}, viejo, o) : o);
+  if (ok && mueve) { if (viejo.origen === 'chatbot') await anotarBorrado(viejo); await removeDoc('pedidos', viejo.id); }
   if (ok) { await upsertCliente(o); closeSheet(); toast('Pedido guardado · ' + o.code); }
 }
 
@@ -2241,7 +2281,7 @@ function statsCliente(c) {
 
 /* ---- crear o completar la ficha al guardar un pedido ---- */
 async function upsertCliente(o) {
-  const id = clienteIdDe(o); if (!id) return;
+  const id = S.clientes.some(c => c.id === o.clienteId) ? o.clienteId : clienteIdDe(o); if (!id) return;
   const ex = S.clientes.find(c => c.id === id);
   const src = { nombre:o.nombre, apellido:o.apellido, tel:o.tel, correo:o.correo, provincia:o.provincia, fuente:o.fuente, referido:o.referido };
   const base = ex ? clone(ex) : { id, nombre:'', apellido:'', tel:'', correo:'', provincia:'', fuente:'', referido:'', pref:'', notas:'', acepta:true, creado:Date.now() };
@@ -2258,6 +2298,32 @@ function clienteSugerir() {
   set('nombre', 'of-nombre'); set('apellido', 'of-apellido'); set('correo', 'of-correo'); set('fuente', 'of-fuente'); set('referido', 'of-ref');
   const s = statsCliente(c);
   box.innerHTML = '<div class="note ok">Cliente conocido: <b>' + esc(nomC(c)) + '</b> · ' + s.n + (s.n === 1 ? ' pedido' : ' pedidos') + ' · ' + money(s.total) + '.</div>';
+}
+
+// pedido nuevo de un cliente ya registrado: se busca por nombre y se rellenan sus datos
+function cliBuscar() {
+  const box = $('#of-clires'); if (!box) return;
+  const q = norm(val('of-clibus')).trim(), qd = q.replace(/\D/g, '');
+  if (!q) { box.innerHTML = ''; return; }
+  const pal = q.split(/\s+/);
+  const l = S.clientes.filter(c => { const n = norm(nomC(c)); return pal.every(w => n.includes(w)) || (qd.length >= 3 && String(c.tel || '').replace(/\D/g, '').includes(qd)); })
+    .sort((a, b) => nomC(a).localeCompare(nomC(b))).slice(0, 6);
+  box.innerHTML = l.length ? '<div class="card flat">' + l.map(c => '<button class="row" type="button" data-act="cliElegir" data-id="' + esc(c.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nomC(c) || 'Sin nombre') + '</div><div class="s">' + esc(c.tel || 'Sin WhatsApp') + '</div></span><span class="code">' + esc(c.id) + '</span></button>').join('') + '</div>'
+    : '<div class="note">No está registrado. Escribe sus datos una vez y quedará guardado.</div>';
+}
+function cliElegir(el) {
+  const c = S.clientes.find(x => x.id === el.dataset.id); if (!c || !FORM || FORM.kind !== 'order') return;
+  const d = FORM.d, s = statsCliente(c), ult = s.ps.slice().sort((a, b) => num(b.creado) - num(a.creado))[0];
+  d._cid = c.id;
+  Object.entries({ nombre:'of-nombre', apellido:'of-apellido', tel:'of-tel', correo:'of-correo', fuente:'of-fuente', referido:'of-ref' }).forEach(([f, id]) => { d[f] = c[f] || ''; const e = $('#' + id); if (e) { if (f === 'fuente' && d[f] && ![...e.options].some(x => x.value === d[f])) e.add(new Option(d[f], d[f])); e.value = d[f]; } });
+  d.provincia = PROVINCIAS.includes(c.provincia) ? c.provincia : PROVINCIAS[0]; if ($('#of-prov')) $('#of-prov').value = d.provincia;
+  if (ult && ult.entrega) {   // misma forma de entrega de su último pedido
+    d.entrega = ult.entrega; d.dir = ult.dir || ''; d.sector = ult.sector === 'Otro' ? SECTOR_OTRO : (ult.sector || '');
+    $('#of-entrega').value = d.entrega; $('#of-sectorbox').hidden = d.entrega !== 'Domicilio'; $('#of-sector').innerHTML = sectorOpts(d);
+    envSector(d); updateTotals();
+  }
+  $('#of-clibus').value = ''; $('#of-clires').innerHTML = '';
+  $('#of-cli-note').innerHTML = '<div class="note ok">Datos de <b>' + esc(nomC(c)) + '</b> listos · ' + s.n + (s.n === 1 ? ' pedido' : ' pedidos') + ' · ' + money(s.total) + '. Solo agrega los productos.</div>';
 }
 
 /* ---- vista ---- */
@@ -2681,7 +2747,7 @@ async function delOferta(id) {
 /* ================= Negocio: insumos, pedido a proveedor, lista de espera, cierre y meta, usar precio ================= */
 /* Colecciones nuevas: "insumos" (frascos, cajas, stickers…) y "espera" (clientes que esperan un perfume agotado). */
 const ACT_NEG = {};
-const WEB_URL = 'https://elixirpty.github.io/catalogo.html';
+const WEB_URL = 'https://www.elixirdecantspty.com/catalogo.html';
 S.cierre = 'sem';
 const nf1 = n => String(Math.round(num(n) * 10) / 10);
 const masTile = (ico, titulo, sub, act, k) => '<button class="mas-tile" type="button" data-act="' + act + '"' + (k ? ' data-k="' + k + '"' : '') + '><span class="mas-ic">' + ic(ico) + '</span><span class="mas-tx"><b>' + titulo + '</b><small>' + sub + '</small></span>' + ic('chevron') + '</button>';
@@ -5038,7 +5104,7 @@ const ACT = {
     renderLines(); renderMuestras(); updateTotals();
   },
   rmLine: el => { FORM.d.items.splice(+el.dataset.i, 1); renderLines(); renderMuestras(); updateTotals(); },
-  saveOrder, pasteFill,
+  saveOrder, pasteFill, cliElegir,
 
   /* inventario */
   newCompra: el => openCompra(null, el.dataset.id),
@@ -5112,6 +5178,7 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'ped-q') { S.qPed = el.value; $('#ped-list').innerHTML = pedList(); return; }
   if (el.id === 'cat-q') { S.qCat = el.value; $('#cat-list').innerHTML = catList(); return; }
+  if (el.id === 'of-clibus') { cliBuscar(); return; }
   if (el.id === 'cli-q') { S.qCli = el.value; $('#cli-list').innerHTML = cliList(); return; }
   if (el.id === 'pv-prov') { provUbic(); return; }
   if (el.id === 'prv-q') { S.qProv = el.value; $('#prv-list').innerHTML = provBody(); return; }
@@ -5121,7 +5188,7 @@ document.addEventListener('input', e => {
   if (/^(of|pf|ig)-(marca|modelo)(-otra)?$/.test(el.id)) mmCambio(el);
   if (FORM.kind === 'order') {
     const d = FORM.d, row = el.closest('.oline'), it = row ? d.items[+row.dataset.i] : null;
-    if (['nombre', 'apellido', 'tel', 'fechaEntrega', 'horaEntrega', 'notas', 'code', 'correo', 'referido'].includes(f)) { d[f] = el.value; if (f === 'tel') clienteSugerir(); if (f === 'code') d._codeMan = true; }
+    if (['nombre', 'apellido', 'tel', 'fechaEntrega', 'horaEntrega', 'notas', 'code', 'correo', 'referido'].includes(f)) { d[f] = el.value; if (f === 'nombre' || f === 'apellido') d._cid = ''; if (f === 'tel') clienteSugerir(); if (f === 'code') d._codeMan = true; }
     else if (['envio', 'descuento', 'pagado'].includes(f)) { d[f] = el.value; updateTotals(); }
     else if (f === 'l-qty' && it) { it.qty = el.value; renderMuestras(); updateTotals(); }
     else if (f === 'l-precio' && it) { it.precio = el.value; updateTotals(); }
@@ -5151,6 +5218,7 @@ document.addEventListener('change', e => {
   if (FORM.kind === 'order') {
     const d = FORM.d, row = el.closest('.oline'), it = row ? d.items[+row.dataset.i] : null;
     if (f === 'canal' || f === 'pago' || f === 'provincia' || f === 'fuente') d[f] = el.value;
+    else if (f === 'tipo') { d._tipo = el.value; d._codeMan = false; updateTotals(); }
     else if (f === 'entrega') { d.entrega = el.value; $('#of-sectorbox').hidden = el.value !== 'Domicilio'; envSector(d); updateTotals(); }
     else if (f === 'l-perfume' && it) { it.perfumeId = el.value; const p = perfumeById(it.perfumeId), pr = num(p && p.precios && p.precios[it.ml]); if (pr) it.precio = pr; renderLines(); updateTotals(); }
     else if (f === 'l-ml' && it) { it.ml = +el.value; const p = perfumeById(it.perfumeId), pr = num(p && p.precios && p.precios[it.ml]); if (pr) it.precio = pr; renderLines(); renderMuestras(); updateTotals(); }
