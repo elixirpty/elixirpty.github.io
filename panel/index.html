@@ -1373,6 +1373,45 @@ function barChart(data) {
   });
   return '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Ventas netas en el período">' + g + '</svg>';
 }
+/* Visitas y pasos del pedido en vivo: el panel lee el contador anónimo de la página (GoatCounter) según el período elegido */
+const VV_BASE = 'https://elixirpty.goatcounter.com/counter/', VV_DESDE = '2026-12-23';   // los pasos se miden desde esa fecha
+const VV_PASOS = [['pedido-1-agrego', 'Agregó un perfume'], ['pedido-1-agrego-pack', 'Agregó un pack'], ['pedido-2-abrio', 'Abrió su pedido'], ['pedido-3-datos', 'Empezó sus datos'], ['pedido-5-envio', 'Tocó enviar por WhatsApp']];
+const VV_FALTA = [['nombre', 'Nombre'], ['apellido', 'Apellido'], ['tel', 'WhatsApp'], ['correo', 'Correo'], ['entrega', 'Entrega'], ['pago', 'Método de pago']];
+const VV = { k:'', at:0, d:null, err:false, busy:false };
+async function vvCargar(d0) {
+  if (VV.busy) return;
+  VV.busy = true; VV.err = false; if (VV.k !== d0) VV.d = null; VV.k = d0; VV.at = Date.now();
+  const lee = async (ruta, desde) => {
+    const r = await fetch(VV_BASE + ruta + (ruta.includes('?') ? '&' : '?') + 'start=' + desde);
+    if (r.status === 404) return 0;
+    if (!r.ok) throw new Error('contador ' + r.status);
+    return num(String((await r.json()).count).replace(/\D/g, ''));
+  };
+  try {
+    const d = {}, ini = d0 < '2026-11-01' ? '2026-11-01' : d0, dp = ini < VV_DESDE ? VV_DESDE : ini;
+    d.total = await lee('TOTAL.json?no_events=1', ini);
+    d.promo = await lee('%2Fpromo.html.json', ini);
+    d.catalogo = await lee('%2Fcatalogo.html.json', ini);
+    for (const [id] of VV_PASOS) d[id] = await lee(id + '.json', dp);
+    d.falto = await lee('pedido-4-falto.json', dp);
+    if (d.falto) for (const [f] of VV_FALTA) d['f-' + f] = await lee('pedido-4-falto-' + f + '.json', dp);
+    VV.d = d;
+  } catch (e) { VV.err = true; }
+  VV.busy = false; scheduleRender();
+}
+function vvHTML(d0) {
+  if (!VV.busy && (VV.k !== d0 || Date.now() - VV.at > 3e5)) setTimeout(() => vvCargar(d0), 0);
+  const d = VV.k === d0 ? VV.d : null, nf = n => Math.round(num(n)).toLocaleString('en-US');
+  if (!d) return '<h2 class="sec">Visitas a la página</h2><div class="card"><div class="empty" style="padding:14px">' + (VV.err && VV.k === d0 ? 'No se pudo leer el contador. Revisa tu internet; se intenta de nuevo en unos minutos.' : 'Leyendo el contador…') + '</div></div>';
+  const max = Math.max(1, ...VV_PASOS.map(p => d[p[0]])), agrego = d['pedido-1-agrego'] + d['pedido-1-agrego-pack'];
+  const fila = (l, v, m) => '<div class="hbar"><span class="lbl">' + esc(l) + '</span><span class="trk"><i style="width:' + (v ? Math.max(2, v / m * 100) : 0) + '%"></i></span><b>' + nf(v) + '</b></div>';
+  const faltas = VV_FALTA.map(f => [f[1], d['f-' + f[0]] || 0]).filter(f => f[1]).sort((a, b) => b[1] - a[1]);
+  return '<h2 class="sec">Visitas a la página</h2>' +
+    '<div class="kpis" style="margin-top:0;grid-template-columns:repeat(3,1fr)">' + [['Total', d.total], ['Promo', d.promo], ['Catálogo', d.catalogo]].map(x => '<div class="kpi"><small>' + x[0] + '</small><b>' + nf(x[1]) + '</b><i>visitas</i></div>').join('') + '</div>' +
+    '<h2 class="sec">Pasos del pedido</h2><div class="card">' + VV_PASOS.map(p => fila(p[1], d[p[0]], max)).join('') +
+    '<p style="margin:12px 0 0;color:var(--muted);font-size:13px">' + (d.falto ? 'A ' + nf(d.falto) + ' les faltó un dato al enviar: ' + esc(faltas.map(f => f[0] + ' (' + nf(f[1]) + ')').join(', ')) + '. ' : '') +
+    (agrego < 20 ? 'Todavía son pocos pedidos iniciados para sacar conclusiones. ' : '') + 'Se mide desde el 23/12/2026, una vez por visita y sin datos del cliente. Puede tardar unos 30 minutos en actualizarse.</p></div>';
+}
 VIEWS.reportes = function () {
   const [d0, d1] = rango(), cfg = C();
   const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
@@ -1425,7 +1464,7 @@ VIEWS.reportes = function () {
     '<h2 class="sec">Ventas netas</h2><div class="card">' + (S.periodo === 'hoy' && !os.length ? '<div class="empty" style="padding:14px">Aún no hay ventas hoy.</div>' : barChart(serie)) + '</div>' +
     '<div class="cols"><div><h2 class="sec">Perfumes que más venden</h2><div class="card">' + (top.length ? top.map(t => hb(t.n, t.ing, topMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
     '<div><h2 class="sec">Por canal</h2><div class="card">' + (canales.length ? canales.map(c => hb(c[0], c[1], canMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div></div>' +
-    '<h2 class="sec">Visitas a la página</h2>' + visHtml +
+    vvHTML(d0) + (vis && vis.fecha ? '<details class="fold" style="margin-top:10px"><summary>Registros anteriores de visitas</summary><div style="margin-top:10px">' + visHtml + '</div></details>' : '') +
     '<h2 class="sec">Mejores clientes</h2>' + (clientes.length ? '<div class="card flat">' + clientes.map(c => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(c.n) + '</div><div class="s">' + c.p + (c.p === 1 ? ' pedido' : ' pedidos') + '</div></span><span class="amt">' + money(c.t) + '</span></div>').join('') + '</div>' : '<div class="card empty">Sin clientes en este período.</div>') +
     '<h2 class="sec">Gastos</h2>' + (gs.length ? '<div class="card flat">' + gs.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).slice(0, 12).map(g => '<button class="row" type="button" data-act="openGasto" data-id="' + esc(g.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(g.descripcion || g.categoria) + '</div><div class="s">' + fmtD(g.fecha) + ' · ' + esc(g.categoria || '') + (g.metodo ? ' · ' + esc(g.metodo) : '') + '</div></span><span class="amt">' + money(num(g.monto)) + '</span></button>').join('') + '</div>' : '<div class="card empty"><b>Sin gastos en este período</b>Registra publicidad, insumos, logística y más para ver tu utilidad neta.</div>');
 };
