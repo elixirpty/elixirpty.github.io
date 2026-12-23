@@ -1412,6 +1412,19 @@ function vvHTML(d0) {
     '<p style="margin:12px 0 0;color:var(--muted);font-size:13px">' + (d.falto ? 'A ' + nf(d.falto) + ' les faltó un dato al enviar: ' + esc(faltas.map(f => f[0] + ' (' + nf(f[1]) + ')').join(', ')) + '. ' : '') +
     (agrego < 20 ? 'Todavía son pocos pedidos iniciados para sacar conclusiones. ' : '') + 'Se mide desde el 23/12/2026, una vez por visita y sin datos del cliente. Puede tardar unos 30 minutos en actualizarse.</p></div>';
 }
+/* Vendido = pedido Entregado. Un pedido Nuevo o Confirmado todavía no cuenta en «Perfumes que más venden». */
+const entregados = os => os.filter(o => o.estado === 'Entregado');
+/* Mejores clientes: solo quienes ya recibieron 2 pedidos o más (en total) y compraron en el período elegido */
+function clientesFieles(d0, d1, n) {
+  const cl = {};
+  entregados(S.pedidos).forEach(o => {
+    const k = o.tel ? waPhone(o.tel) : norm((o.nombre || '') + ' ' + (o.apellido || ''));
+    const a = cl[k] || (cl[k] = { n:((o.nombre || 'Sin nombre') + ' ' + (o.apellido || '')).trim(), p:0, t:0, en:false });
+    a.p++; a.t += num(o.ventaNeta); if ((o.fecha || '') >= d0 && (o.fecha || '') <= d1) a.en = true;
+  });
+  return Object.values(cl).filter(a => a.p > 1 && a.en).sort((a, b) => b.p - a.p || b.t - a.t).slice(0, n);
+}
+const SIN_FIELES = '<div class="empty" style="padding:14px">Aún no hay clientes que hayan comprado más de una vez en este período.</div>';
 VIEWS.reportes = function () {
   const [d0, d1] = rango(), cfg = C();
   const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
@@ -1430,12 +1443,11 @@ VIEWS.reportes = function () {
   }
   // por perfume
   const pp = {};
-  os.forEach(o => (o.items || []).forEach(i => { const p = perfumeById(i.perfumeId), k = i.perfumeId; const a = pp[k] || (pp[k] = { n:nombreP(p), ing:0, gan:0 }); const ing = num(i.qty) * num(i.precio); a.ing += ing; a.gan += ing - (p ? num(i.qty) * unitCost(p, num(i.ml)) : 0); }));
+  entregados(os).forEach(o => (o.items || []).forEach(i => { const p = perfumeById(i.perfumeId), k = i.perfumeId; const a = pp[k] || (pp[k] = { n:nombreP(p), ing:0, gan:0, u:0, de:[] }); const ing = num(i.qty) * num(i.precio); a.ing += ing; a.u += num(i.qty); a.de.push((o.code || o.id) + (o.nombre ? ' · ' + o.nombre : '')); a.gan += ing - (p ? num(i.qty) * unitCost(p, num(i.ml)) : 0); }));
   const top = Object.values(pp).sort((a, b) => b.ing - a.ing).slice(0, 6), topMax = Math.max(1, ...top.map(t => t.ing));
   const cc = {}; os.forEach(o => { const k = o.canal || 'Sin canal'; cc[k] = (cc[k] || 0) + num(o.ventaNeta); });
   const canales = Object.entries(cc).sort((a, b) => b[1] - a[1]), canMax = Math.max(1, ...canales.map(c => c[1]));
-  const cl = {}; os.forEach(o => { const k = o.tel ? waPhone(o.tel) : norm(o.nombre); const a = cl[k] || (cl[k] = { n:o.nombre || 'Sin nombre', p:0, t:0 }); a.p++; a.t += num(o.ventaNeta); });
-  const clientes = Object.values(cl).sort((a, b) => b.t - a.t).slice(0, 5);
+  const clientes = clientesFieles(d0, d1, 5);
   // Visitas a la página: Claude copia aquí el total del contador cuando se lo pides ("actualiza visitas")
   const vis = cfg.visitas, nf = n => Math.round(num(n)).toLocaleString('en-US');
   const fh = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('es-PA', { day:'2-digit', month:'2-digit', hour:'numeric', minute:'2-digit', hour12:true, timeZone:'America/Panama' }); };
@@ -1462,10 +1474,10 @@ VIEWS.reportes = function () {
     '<div class="kpi"><small>Utilidad neta</small><b style="color:' + (gan - gast < 0 ? 'var(--bad)' : 'inherit') + '">' + money(gan - gast) + '</b><i>ganancia menos gastos</i></div></div>' +
     tipoKpisHTML(gananciaTipos(os), 'Ganancia por tipo') +
     '<h2 class="sec">Ventas netas</h2><div class="card">' + (S.periodo === 'hoy' && !os.length ? '<div class="empty" style="padding:14px">Aún no hay ventas hoy.</div>' : barChart(serie)) + '</div>' +
-    '<div class="cols"><div><h2 class="sec">Perfumes que más venden</h2><div class="card">' + (top.length ? top.map(t => hb(t.n, t.ing, topMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
+    '<div class="cols"><div><h2 class="sec">Perfumes que más venden</h2><div class="card">' + (top.length ? top.map(t => hb(t.n, t.ing, topMax) + '<div style="color:var(--muted);font-size:12px;margin:-2px 0 8px">' + t.u + (t.u === 1 ? ' vendido' : ' vendidos') + ' · ' + esc(t.de.slice(0, 3).join(', ')) + (t.de.length > 3 ? ' y ' + (t.de.length - 3) + ' más' : '') + '</div>').join('') + '<small style="color:var(--muted)">Solo pedidos marcados como Entregado.</small>' : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
     '<div><h2 class="sec">Por canal</h2><div class="card">' + (canales.length ? canales.map(c => hb(c[0], c[1], canMax)).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div></div>' +
     vvHTML(d0) + (vis && vis.fecha ? '<details class="fold" style="margin-top:10px"><summary>Registros anteriores de visitas</summary><div style="margin-top:10px">' + visHtml + '</div></details>' : '') +
-    '<h2 class="sec">Mejores clientes</h2>' + (clientes.length ? '<div class="card flat">' + clientes.map(c => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(c.n) + '</div><div class="s">' + c.p + (c.p === 1 ? ' pedido' : ' pedidos') + '</div></span><span class="amt">' + money(c.t) + '</span></div>').join('') + '</div>' : '<div class="card empty">Sin clientes en este período.</div>') +
+    '<h2 class="sec">Mejores clientes</h2>' + (clientes.length ? '<div class="card flat">' + clientes.map(c => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(c.n) + '</div><div class="s">' + c.p + (c.p === 1 ? ' pedido' : ' pedidos') + '</div></span><span class="amt">' + money(c.t) + '</span></div>').join('') + '</div>' : '<div class="card">' + SIN_FIELES + '</div>') +
     '<h2 class="sec">Gastos</h2>' + (gs.length ? '<div class="card flat">' + gs.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '')).slice(0, 12).map(g => '<button class="row" type="button" data-act="openGasto" data-id="' + esc(g.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(g.descripcion || g.categoria) + '</div><div class="s">' + fmtD(g.fecha) + ' · ' + esc(g.categoria || '') + (g.metodo ? ' · ' + esc(g.metodo) : '') + '</div></span><span class="amt">' + money(num(g.monto)) + '</span></button>').join('') + '</div>' : '<div class="card empty"><b>Sin gastos en este período</b>Registra publicidad, insumos, logística y más para ver tu utilidad neta.</div>');
 };
 
@@ -3068,11 +3080,10 @@ function resumenP(d0, d1) {
   const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
   const gs = S.gastos.filter(g => (g.fecha || '') >= d0 && (g.fecha || '') <= d1);
   const ventas = sum(os, o => o.ventaNeta), gan = sum(os, o => o.ganancia), gast = sum(gs, g => g.monto);
-  const pp = {}; os.forEach(o => (o.items || []).forEach(i => { const a = pp[i.perfumeId] || (pp[i.perfumeId] = { n:nombreP(perfumeById(i.perfumeId)), ing:0, u:0 }); a.ing += num(i.qty) * num(i.precio); a.u += num(i.qty); }));
+  const pp = {}; entregados(os).forEach(o => (o.items || []).forEach(i => { const a = pp[i.perfumeId] || (pp[i.perfumeId] = { n:nombreP(perfumeById(i.perfumeId)), ing:0, u:0 }); a.ing += num(i.qty) * num(i.precio); a.u += num(i.qty); }));
   const cc = {}; os.forEach(o => { const k = o.canal || 'Sin canal'; cc[k] = (cc[k] || 0) + num(o.ventaNeta); });
-  const cl = {}; os.forEach(o => { const k = o.tel ? waPhone(o.tel) : norm(o.nombre); const a = cl[k] || (cl[k] = { n:o.nombre || 'Sin nombre', t:0 }); a.t += num(o.ventaNeta); });
   return { n:os.length, ventas, gan, gast, util:gan - gast, tipo:gananciaTipos(os), ticket:os.length ? ventas / os.length : 0, porCobrar:sum(os, o => Math.max(0, num(o.total) - num(o.pagado))),
-    top:Object.values(pp).sort((a, b) => b.ing - a.ing).slice(0, 3), canal:Object.entries(cc).sort((a, b) => b[1] - a[1])[0] || null, clientes:Object.values(cl).sort((a, b) => b.t - a.t).slice(0, 3) };
+    top:Object.values(pp).sort((a, b) => b.ing - a.ing).slice(0, 3), canal:Object.entries(cc).sort((a, b) => b[1] - a[1])[0] || null, clientes:clientesFieles(d0, d1, 3) };
 }
 function delta(a, b) {
   if (!(b > 0)) return a > 0 ? 'nuevo' : '';
@@ -3102,7 +3113,7 @@ function cierreTexto(r, rg) {
   if (r.porCobrar > 0.004) L.push('Por cobrar: ' + money(r.porCobrar));
   if (r.top.length) L.push('Más vendidos: ' + r.top.map((t, i) => (i + 1) + ') ' + t.n + ' (' + t.u + ' und., ' + money(t.ing) + ')').join(' · '));
   if (r.canal) L.push('Mejor canal: ' + r.canal[0] + ' (' + money(r.canal[1]) + ')');
-  if (r.clientes.length) L.push('Mejores clientes: ' + r.clientes.map(c => c.n + ' (' + money(c.t) + ')').join(', '));
+  if (r.clientes.length) L.push('Mejores clientes: ' + r.clientes.map(c => c.n + ' (' + c.p + ' pedidos, ' + money(c.t) + ')').join(', '));
   const m = metaProg();
   if (m.mv > 0) L.push('Meta del mes: ' + money(m.v) + ' de ' + money(m.mv) + ' en ventas (' + Math.round(m.v / m.mv * 100) + ' %)');
   if (m.mg > 0) L.push('Meta de ganancia: ' + money(m.g) + ' de ' + money(m.mg) + ' (' + Math.round(m.g / m.mg * 100) + ' %)');
@@ -3123,7 +3134,7 @@ VIEWS.cierre = function () {
       '<div style="color:var(--muted);font-size:13px">' + (m.mv > 0 ? (m.v >= m.mv ? '¡Meta de ventas cumplida! ' : 'Faltan ' + money(m.mv - m.v) + (m.quedan > 0 ? ' en ' + m.quedan + (m.quedan === 1 ? ' día (' + money((m.mv - m.v) / m.quedan) + ' por día). ' : ' días (' + money((m.mv - m.v) / m.quedan) + ' por día). ') : '. ')) + 'A este ritmo cerrarías el mes en ≈ ' + money(m.proy) + '.' : '') + '</div></div>'
       : '<div class="card empty"><b>Aún no tienes meta</b>Fija cuánto quieres vender y ganar este mes y el panel te muestra tu avance en Inicio.<div style="margin-top:12px"><button class="btn small" type="button" data-act="openMeta">Fijar meta del mes</button></div></div>') +
     '<div class="cols"><div><h2 class="sec">Más vendidos</h2><div class="card">' + (r.top.length ? r.top.map(t => hb(t.n + ' · ' + t.u + ' und.', t.ing, Math.max(1, r.top[0].ing))).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
-    '<div><h2 class="sec">Mejores clientes</h2><div class="card">' + (r.clientes.length ? r.clientes.map(c => hb(c.n, c.t, Math.max(1, r.clientes[0].t))).join('') : '<div class="empty" style="padding:10px">Sin clientes en este período.</div>') + '</div></div></div>' +
+    '<div><h2 class="sec">Mejores clientes</h2><div class="card">' + (r.clientes.length ? r.clientes.map(c => hb(c.n, c.t, Math.max(1, r.clientes[0].t))).join('') : SIN_FIELES) + '</div></div></div>' +
     '<h2 class="sec">Para la próxima semana</h2><div class="mas-grid" style="margin-top:0">' +
     masTile('proveedores', 'Pedir a proveedores', porRepo ? porRepo + (porRepo === 1 ? ' perfume por reponer' : ' perfumes por reponer') : 'Armar un pedido y ver el total', 'openReponer') +
     masTile('bell', 'Lista de espera', esp ? esp + (esp === 1 ? ' persona espera' : ' personas esperan') : 'Nadie en espera', 'goTab', 'espera') + '</div>' +
