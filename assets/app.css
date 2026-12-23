@@ -877,3 +877,10 @@ a.ptag:hover{text-decoration:underline}
 @media (min-width:640px){.fab{width:auto;height:44px;padding:0 16px 0 13px}}
 #drawer .hint{margin:0 0 14px}
 .seg2 label{display:flex}.seg2 .opt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center}
+/* Promos: el precio manda y el botón acompaña */
+.cb-szs.uno .cb-sz{display:grid!important;grid-template-columns:auto auto;justify-content:center;align-items:baseline;column-gap:12px;row-gap:2px;padding:14px 10px!important}
+.cb-szs.uno .cb-sz span{grid-column:1/-1;text-align:center;font-size:15px!important;color:var(--ink,#f4eee2)!important}
+.cb-szs.uno .cb-sz b{font-size:38px!important;line-height:1.1;color:var(--gold-hi)!important}
+.cb-szs.uno .cb-sz s{font-size:18px!important}
+.cb-add{width:auto!important;min-width:210px;min-height:44px!important;margin-left:auto!important;margin-right:auto!important;padding:10px 24px!important;justify-content:center!important;font-size:13px!important}
+.cb-szs.uno ~ .cb-add span:not([data-cb-t]){display:none}
