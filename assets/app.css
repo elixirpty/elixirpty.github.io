@@ -878,19 +878,19 @@ a.ptag:hover{text-decoration:underline}
 #drawer .hint{margin:0 0 14px}
 .seg2 label{display:flex}.seg2 .opt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center}
 /* Promos: precio llamativo, decants dibujados y botón con brillo */
-.cb-szs.uno .cb-sz{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:12px;row-gap:4px;padding:16px 10px 14px;border:1.5px solid #E0A33A;background:radial-gradient(120% 90% at 50% 0,rgba(240,190,80,.34),rgba(224,163,58,.08) 60%,transparent),#17110a;box-shadow:0 0 26px rgba(224,163,58,.28),inset 0 0 20px rgba(224,163,58,.12)}
-.cb-szs.uno .cb-sz>span{grid-column:1/-1;text-align:center;font-size:16px;font-weight:600;color:var(--ink)}
-.cb-szs.uno .cb-sz b{font-size:50px;font-weight:800;line-height:1.05;letter-spacing:-.01em;background:linear-gradient(100deg,#e0a33a 0,#fff3c0 28%,#f3cf6b 50%,#fff8dc 72%,#d9942a 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 10px rgba(240,190,80,.45));animation:cbBrillo 4s ease-in-out infinite alternate}
+.cb-szs.uno .cb-sz{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:12px;row-gap:2px;padding:11px 10px 10px;border:1.5px solid #E0A33A;background:radial-gradient(120% 90% at 50% 0,rgba(240,190,80,.34),rgba(224,163,58,.08) 60%,transparent),#17110a;box-shadow:0 0 26px rgba(224,163,58,.28),inset 0 0 20px rgba(224,163,58,.12)}
+.cb-szs.uno .cb-sz>span{grid-column:1/-1;text-align:center;font-size:14px;font-weight:600;color:var(--ink)}
+.cb-szs.uno .cb-sz b{font-size:36px;font-weight:800;line-height:1.05;letter-spacing:-.01em;background:linear-gradient(100deg,#e0a33a 0,#fff3c0 28%,#f3cf6b 50%,#fff8dc 72%,#d9942a 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 10px rgba(240,190,80,.45));animation:cbBrillo 4s ease-in-out infinite alternate}
 .cb-szs.uno .cb-sz b.ag{font-size:22px}
-.cb-szs.uno .cb-sz s{font-size:20px;color:#cfc4ae;text-decoration-color:#ff5a48;text-decoration-thickness:1.5px}
+.cb-szs.uno .cb-sz s{font-size:16px;color:#cfc4ae;text-decoration-color:#ff5a48;text-decoration-thickness:1.5px}
 .cb-fila{grid-column:1/-1;display:flex;align-items:flex-end;justify-content:center;gap:9px;margin-bottom:4px;font-style:normal}
 .cb-fila svg{width:auto;display:block;filter:drop-shadow(0 3px 8px rgba(240,190,80,.35))}
-.cb-mas{font:700 26px/1 var(--body);color:var(--gold-hi);align-self:center;margin:0 1px}
+.cb-mas{font:700 20px/1 var(--body);color:var(--gold-hi);align-self:center;margin:0 1px}
 .cb-gr{display:flex;align-items:center;gap:7px;font-style:normal}
-.cb-gr small{padding:5px 10px;border-radius:999px;background:linear-gradient(135deg,#f0433a,#b3140f);color:#fff;font:800 12px/1.1 var(--body);letter-spacing:.05em;text-transform:uppercase;box-shadow:0 3px 12px rgba(230,50,40,.45);white-space:nowrap}
-.cb-szs.uno ~ .cb-add{justify-content:center;gap:10px;min-height:52px;font-size:15px;font-weight:800;letter-spacing:.08em;border-radius:999px;box-shadow:0 6px 24px rgba(224,163,58,.45);position:relative;overflow:hidden}
+.cb-gr small{padding:4px 8px;border-radius:999px;background:linear-gradient(135deg,#f0433a,#b3140f);color:#fff;font:800 10.5px/1.1 var(--body);letter-spacing:.05em;text-transform:uppercase;box-shadow:0 3px 12px rgba(230,50,40,.45);white-space:nowrap}
+.cb-szs.uno ~ .cb-add{justify-content:center;gap:8px;min-height:46px;padding:10px 16px;font-size:13.5px;font-weight:800;letter-spacing:.08em;border-radius:999px;box-shadow:0 6px 24px rgba(224,163,58,.45);position:relative;overflow:hidden}
 .cb-szs.uno ~ .cb-add span:not([data-cb-t]){display:none}
-.cb-bag{width:21px;height:21px;flex:none}
+.cb-bag{width:18px;height:18px;flex:none}
 .cb-szs.uno ~ .cb-add::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:28%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.6),transparent);animation:cbPasa 4.5s ease-in-out infinite}
 @keyframes cbBrillo{to{background-position:100% 0}}
 @keyframes cbPasa{0%,60%{left:-40%}100%{left:120%}}

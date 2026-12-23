@@ -682,8 +682,8 @@ function reglasEntrega(){
 /* Promos: 3 decants dibujados (vidrio con boquilla dorada del mismo ancho) + el Decant Sorpresa con la etiqueta GRATIS */
 function filaDec(ml, reg){
   const v = (h, liq) => '<svg viewBox="0 0 20 60" style="height:' + h + 'px" aria-hidden="true" focusable="false"><rect x="3" y="1" width="14" height="17" rx="2.500" fill="url(#lgG)"/><rect x="5" y="2.500" width="2" height="14" rx="1" fill="#fff" opacity=".55"/><rect x="3" y="18" width="14" height="41" rx="3" fill="#1d1810" stroke="#e9dfc6" stroke-opacity=".75"/><rect x="4.500" y="25" width="11" height="32.500" rx="2" fill="' + liq + '"/><rect x="6" y="21" width="1.800" height="34" rx=".9" fill="#fff" opacity=".6"/></svg>';
-  const h = ml === 10 ? 66 : 56, col = ['#2fa7b5', '#e0a33a', '#d9632a'];
-  return '<i class="cb-fila" aria-hidden="true">' + col.map(x => v(h, x)).join('') + '<em class="cb-mas">+</em><em class="cb-gr">' + v(reg === 5 ? 50 : 40, '#c9a5e8') + '<small>' + reg + ' ml gratis</small></em></i>';
+  const h = ml === 10 ? 48 : 42, col = ['#2fa7b5', '#e0a33a', '#d9632a'];
+  return '<i class="cb-fila" aria-hidden="true">' + col.map(x => v(h, x)).join('') + '<em class="cb-mas">+</em><em class="cb-gr">' + v(reg === 5 ? 38 : 30, '#c9a5e8') + '<small>' + reg + ' ml gratis</small></em></i>';
 }
 /* Costo del envío: se lee solo después de elegir envío, con el monto de esa provincia (mismos precios de entregas.html) */
 function notaEnvio(f){
