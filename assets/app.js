@@ -1030,7 +1030,7 @@ function comboCard(c, idx, ml){
   return '<article class="cb" data-cb="' + c.id + '" aria-label="' + esc(nomFijo(c)) + '">'
     + '<div class="cb-stage"' + (nt ? ' role="button" tabindex="0" aria-expanded="false" aria-label="Ver las notas de los 3 perfumes del ' + esc(nomFijo(c)) + '"' : '') + '>'
     + '<span class="cb-fx" aria-hidden="true"></span>'
-    + (nGift ? '<span class="cb-badge">' + CB_BOX + '<span>+ ' + pl(nGift, 'decant', 'decants') + (regDe(c) > FIJO_REGALO ? '<br>de ' + regDe(c) + ' ml gratis' : '<br>de regalo') + '</span></span>' : '')
+    + '<span class="cb-tit" aria-hidden="true">Decants</span>'
     + CB_SP.map(k => '<svg class="cb-sp" aria-hidden="true" width="' + k[2] + '" height="' + k[2] + '" viewBox="0 0 24 24" style="left:' + k[0] + '%;top:' + k[1] + 'px;animation-delay:' + k[3] + 's"><path d="M12 0c.9 7.2 4.8 11.1 12 12-7.2.9-11.1 4.8-12 12-.9-7.2-4.8-11.1-12-12C7.2 11.1 11.1 7.2 12 0z"/></svg>').join('')
     + '<span class="cb-floor" aria-hidden="true"></span><span class="cb-glow" aria-hidden="true"></span><span class="cb-line" aria-hidden="true"></span>'
     + '<div class="cb-bots">' + r.ps.map((x, i) => '<div class="cb-bot" style="z-index:' + (i === mid ? 2 : 1) + '"><span class="cb-au" aria-hidden="true" style="--au:' + CB_AU[x.p.id] + '"></span><img src="img/promo/' + x.p.id + '.webp" alt="' + esc(x.p.marca + ' ' + x.p.modelo) + '" draggable="false" decoding="async" style="height:calc(var(--bx) * ' + (CB_ESC[x.p.id] * (i === mid ? 1.1 : 1)).toFixed(3) + ');transform:rotate(' + CB_ROT[i] + 'deg)"><span class="cb-cap">' + CB_ROL[x.rol][1] + '<b>' + CB_CORTO[x.p.id] + '</b></span></div>').join('') + '</div>'
