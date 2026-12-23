@@ -679,6 +679,12 @@ function reglasEntrega(){
   if(sel.dataset.ops !== clave){ sel.innerHTML = html; sel.dataset.ops = clave; }
   sel.value = f.pago;
 }
+/* Promos: 3 decants dibujados (vidrio con boquilla dorada del mismo ancho) + el Decant Sorpresa con la etiqueta GRATIS */
+function filaDec(ml, reg){
+  const v = (h, liq) => '<svg viewBox="0 0 20 60" style="height:' + h + 'px" aria-hidden="true" focusable="false"><rect x="3" y="1" width="14" height="17" rx="2.500" fill="url(#lgG)"/><rect x="5" y="2.500" width="2" height="14" rx="1" fill="#fff" opacity=".55"/><rect x="3" y="18" width="14" height="41" rx="3" fill="#1d1810" stroke="#e9dfc6" stroke-opacity=".75"/><rect x="4.500" y="25" width="11" height="32.500" rx="2" fill="' + liq + '"/><rect x="6" y="21" width="1.800" height="34" rx=".9" fill="#fff" opacity=".6"/></svg>';
+  const h = ml === 10 ? 66 : 56, col = ['#2fa7b5', '#e0a33a', '#d9632a'];
+  return '<i class="cb-fila" aria-hidden="true">' + col.map(x => v(h, x)).join('') + '<em class="cb-mas">+</em><em class="cb-gr">' + v(reg === 5 ? 50 : 40, '#c9a5e8') + '<small>' + reg + ' ml gratis</small></em></i>';
+}
 /* Costo del envío: se lee solo después de elegir envío, con el monto de esa provincia (mismos precios de entregas.html) */
 function notaEnvio(f){
   const paga = ' Se paga junto con tu pedido, por Yappy o transferencia.';
@@ -1038,9 +1044,9 @@ function comboCard(c, idx, ml){
     + '<div class="cb-body"><div><div class="cb-kick">' + grupoDe(c) + '</div><h3>' + esc(c.nombre) + '</h3><p class="cb-frase">' + esc(c.frase) + '</p></div>'
     + '<ul class="cb-rows">' + r.ps.map(x => '<li><span class="cb-who"><span class="cb-rol">' + CB_IC[x.rol] + '<span>' + CB_ROL[x.rol][0] + '</span></span><span class="cb-nm"><span>' + esc(x.p.marca) + '</span> ' + esc(x.p.modelo) + '</span></span><span class="cb-pr">' + money(x.p.precios[ml]) + '</span></li>').join('') + '</ul>'
     + (nGift || r.dto > 0 ? '<div class="cb-gift">' + CB_GIFT + '<span>' + (nGift ? '<b>+ ' + esc(regTx) + ' gratis</b> · lo elige ELIXIR' : '') + (r.dto > 0 ? (nGift ? '<br>' : '') + '<em>' + (nGift ? 'Además el' : 'El') + ' total baja ' + money(r.dto) + ' frente a comprarlos por separado.</em>' : '') + '</span></div>' : '')
-    + '<div class="cb-szs' + (c5 && c10 ? '' : ' uno') + '" role="group" aria-label="Tamaño de los decants">' + (c5 && c10 ? sz(5, c5) + sz(10, c10) : sz(ml, r).replace('<span>Decants ', '<span>3 decants de ')) + '</div>'
+    + '<div class="cb-szs' + (c5 && c10 ? '' : ' uno') + '" role="group" aria-label="Tamaño de los decants">' + (c5 && c10 ? sz(5, c5) + sz(10, c10) : sz(ml, r).replace('<span>Decants ', filaDec(c.ml, regDe(c)) + '<span>3 decants de ')) + '</div>'
     + (r.ps.every(x => x.p.inm) ? '<p class="cb-ent">Entrega inmediata</p>' : '<p class="cb-ent bp">Bajo pedido · 2 a 4 días</p>')
-    + '<button type="button" class="cb-add" data-cb-add="' + c.id + '" data-ml="' + ml + '"><span data-cb-t>Quiero este pack</span><span>' + money(r.total) + '</span></button>'
+    + '<button type="button" class="cb-add" data-cb-add="' + c.id + '" data-ml="' + ml + '"><svg class="cb-bag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l1 13H4z"/><path d="M8.500 8V7a3.500 3.500 0 0 1 7 0v1"/></svg><span data-cb-t>Quiero este pack</span><span>' + money(r.total) + '</span></button>'
     + '</div></article>';
 }
 if($('#combos')){
