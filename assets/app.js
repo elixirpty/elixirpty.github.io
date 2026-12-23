@@ -188,9 +188,9 @@ function gift(its){
 }
 const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 /* tipo: retiro (sin envío) · cotizar (a domicilio: el costo se confirma por WhatsApp) */
-function envioDe(st){ return st.form.entrega !== 'Domicilio' ? { tipo:'retiro', monto:0 } : { tipo:'cotizar', monto:null }; }
+function envioDe(st){ const en = st.form.entrega; return !en ? { tipo:'elegir', monto:null } : en !== 'Domicilio' ? { tipo:'retiro', monto:0 } : { tipo:'cotizar', monto:null }; }
 function totalFinal(st){ return r2(totals(cartItems(st.cart)).total); }
-function totalLabel(st){ return envioDe(st).tipo === 'retiro' ? 'Total' : 'Total (sin envío)'; }
+function totalLabel(st){ return { retiro:'Total', elegir:'Total de productos', cotizar:'Total (sin envío)' }[envioDe(st).tipo]; }
 function buildMessage(st){
   const its = cartItems(st.cart), t = totals(its), f = st.form, L = [];
   const nF = its.filter(i => Number(i.ml) >= 100).length, tipoP = !nF ? 'Decants' : (nF === its.length ? 'Perfumes' : 'Decants y Perfumes');
@@ -203,10 +203,10 @@ function buildMessage(st){
   if(f.correo.trim()) L.push('* Correo: ' + f.correo.trim());
   if(f.fuente) L.push('* Cómo nos conoció: ' + f.fuente);
   if(f.fuente === F_REC && f.referido.trim()) L.push('* Referido por: ' + f.referido.trim());
-  L.push('* Entrega: ' + f.entrega);
+  L.push('* Entrega: ' + (f.entrega || '-'));
   const ev = envioDe(st);
   L.push('* Pago: ' + (f.pago || '-'));
-  if(ev.tipo !== 'retiro') L.push('* Envío: por confirmar');
+  if(ev.tipo === 'cotizar') L.push('* Envío: por confirmar');
   L.push('', '', 'Productos:', '');
   its.forEach((i, n) => L.push((n + 1) + ') ' + i.p.marca + ' ' + i.p.modelo + ' - ' + nameOf(i.p, i.ml) + ' x' + i.q + ' - ' + money(i.total)));
   gift(its).list.filter(r => r.n).forEach(r => L.push(r.pack.nombre + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + r.pack.regalo + ' ml (' + (r.pack.cat ? 'perfume ' + CAT_ADJ[r.pack.cat] + ', ' : '') + 'la elige ' + CONFIG.tienda + ')'));
@@ -229,8 +229,8 @@ function validate(st){
   const digitos = f.tel.replace(/\D/g, '').length;
   if(!f.tel.trim()) e.push(['f-tel', 'Escribe tu número de WhatsApp.', 'WhatsApp']);
   else if(digitos < 8 || digitos > 15) e.push(['f-tel', 'Revisa tu número de WhatsApp.', 'WhatsApp']);
-  if(!f.correo.trim()) e.push(['f-correo', 'Escribe tu correo.', 'correo']);
-  else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.correo.trim())) e.push(['f-correo', 'Revisa tu correo.', 'correo']);
+  if(f.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.correo.trim())) e.push(['f-correo', 'Revisa tu correo.', 'correo']);
+  if(!f.entrega) e.push(['e-ret', 'Elige cómo quieres recibirlo.', 'entrega']);
   if(!f.pago) e.push(['f-pago', 'Elige tu método de pago.', 'método de pago']);
   return e;
 }
@@ -272,12 +272,15 @@ const FUENTES = ['Instagram', 'Facebook', 'TikTok', 'Página web', 'WhatsApp', '
 const F_REC = 'Recomendación de un amigo';   // las 10 provincias de Panamá
 const state = {
   cart: LS.get('elx_cart') || {},
-  form: Object.assign({ nombre:'', apellido:'', tel:'', correo:'', prov:'Panamá', fuente:'', referido:'', entrega:'Domicilio', pago:'', notas:'' }, LS.get('elx_form') || {}),
+  form: Object.assign({ nombre:'', apellido:'', tel:'', correo:'', prov:'Panamá', fuente:'', referido:'', entrega:'', pago:'', notas:'' }, LS.get('elx_form') || {}),
   code: LS.get('elx_code') || '',
   sel: {}, tipo: 'Todos', gen: 'Todos', q: '', promoSel: null
 };
 state.cart = Object.fromEntries(Object.entries(state.cart).filter(([k, q]) => cartItems({ [k]:q }).length));
 LS.set('elx_code', state.code);
+
+/* Antes «A domicilio» venía marcado y quedaba guardado: se borra una sola vez para que el cliente elija */
+if(!LS.get('elx_form_v2')){ state.form.entrega = ''; LS.set('elx_form', state.form); LS.set('elx_form_v2', 1); }
 
 let opener = null;
 
@@ -404,8 +407,8 @@ const SHELL = {
           <select id="f-prov"></select>
         </div>
         <div class="field">
-          <label for="f-correo">Correo</label>
-          <input id="f-correo" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@ejemplo.com" required aria-required="true">
+          <label for="f-correo">Correo (opcional)</label>
+          <input id="f-correo" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@ejemplo.com">
         </div>
         <div class="field">
           <label for="f-fuente">¿Cómo conociste ELIXIR? (opcional)</label>
@@ -418,21 +421,20 @@ const SHELL = {
         <p class="note">Usamos tus datos solo para atender tu pedido. <a href="privacidad.html" target="_blank" rel="noopener">Aviso de privacidad</a></p>
 
         <fieldset class="field">
-          <legend>Entrega</legend>
+          <legend>¿Cómo quieres recibirlo?</legend>
           <div class="seg2">
-            <label><input type="radio" name="entrega" id="e-dom" value="Domicilio"><span class="opt">A domicilio</span></label>
             <label><input type="radio" name="entrega" id="e-ret" value="Estación del Metro"><span class="opt">Estación del Metro (gratis)</span></label>
+            <label><input type="radio" name="entrega" id="e-dom" value="Domicilio"><span class="opt" id="e-dom-t">A domicilio</span></label>
           </div>
         </fieldset>
 
-        <p class="hint" id="dom-note">El costo del envío varía según el delivery y la distancia. Te lo confirmamos por WhatsApp, junto con la dirección, la fecha y la hora.</p>
-        <p class="hint" id="ret-note" hidden>Te confirmamos la estación del Metro por WhatsApp (entrega gratis).</p>
+        <p class="hint" id="dom-note" hidden></p>
+        <p class="hint" id="ret-note" hidden>Entrega gratis y pagas al recibir. Te confirmamos la estación, la fecha y la hora por WhatsApp.</p>
 
 
         <div class="field">
           <label for="f-pago">Método de pago</label>
           <select id="f-pago"></select>
-          <p class="hint" style="margin-top:6px">En el Metro pagas al recibir. Delivery e interior: pago por adelantado (Yappy o transferencia).</p>
         </div>
 
         <div class="field">
@@ -453,7 +455,6 @@ const SHELL = {
   <div class="dfoot" id="dfoot" hidden>
     <div class="errs" id="errs" role="alert" hidden></div>
     <div class="tot"><span id="tot-label">Total (sin envío)</span><b id="tot">$0.00</b></div>
-    <p class="hint" style="text-align:center;margin:-4px 0 2px">Metro: pagas al recibir · Delivery e interior: pago por adelantado</p>
     <a class="btn wa" id="send" href="#" target="_blank" rel="noopener noreferrer">Enviar pedido por WhatsApp</a>
   </div>
 </aside>
@@ -618,18 +619,31 @@ function renderCart(){
   $('#dfoot').hidden = empty;
   const g = gift(its);
   const giftLine = g.list.filter(r => r.n).map(r => '<li class="line gift"><p class="ln-name">Decant Sorpresa de ' + r.pack.regalo + ' ml × ' + r.n + (r.pack.cat ? ' · ' + esc(r.pack.cat) : '') + '</p><p class="ln-total">Gratis</p><p class="ln-size">' + esc(r.pack.nombre) + '. La fragancia la elige ' + CONFIG.tienda + '.</p></li>').join('')
-    + t.fj.map(r => '<li class="line gift"><p class="ln-name">Decant Sorpresa de ' + regDe(r.c) + ' ml × ' + r.n + '</p><p class="ln-total">Gratis</p><p class="ln-size">' + esc(nomFijo(r.c)) + '. La fragancia la elige ' + CONFIG.tienda + '.</p></li>').join('');
+    ;
   const nd = $('#nudge');
   const nudges = g.list.filter(r => r.next && r.c > 0 && its.some(i => i.ml === r.pack.ml && packOk(r.pack, i.p)));
   if(nudges.length){
     nd.hidden = false;
     nd.innerHTML = nudges.map(r => esc('Agrega ' + pl(r.faltan, 'decant', 'decants') + ' de ' + r.pack.ml + ' ml' + (r.pack.ids ? ' de los perfumes de la promo' : (r.pack.cat ? ' ' + CAT_PL[r.pack.cat] : '')) + ' más para recibir ' + pl(r.next.muestras, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + r.pack.regalo + ' ml gratis' + (r.pack.desc > 0 ? ' y ' + money(r.pack.desc) + ' menos' : '') + ' con ' + r.pack.nombre + '.')).join('<br>');
   } else nd.hidden = true;
-  $('#lines').innerHTML = its.map(i => {
+  /* Cada pack sale en una sola línea con su precio; debajo van los decants sueltos */
+  const packLine = t.fj.map(r => {
+    const nm = esc(nomFijo(r.c)), antes = r2(r.c.precio * r.n + r.dto);
+    return '<li class="line pk"><p class="ln-name">' + nm + '</p>'
+      + '<p class="ln-total"><s>' + money(antes) + '</s> ' + money(r.c.precio * r.n) + '</p>'
+      + '<p class="ln-size">3 decants de ' + r.c.ml + ' ml: ' + r.c.ps.map(x => esc(BY_ID[x[0]].marca + ' ' + BY_ID[x[0]].modelo)).join(', ')
+      + '.<br><b>+ ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + regDe(r.c) + ' ml gratis</b> (lo elige ' + CONFIG.tienda + ')</p>'
+      + '<div class="step">'
+      +   '<button type="button" data-pdec="' + r.c.id + '" aria-label="Quitar un ' + nm + '">−</button>'
+      +   '<span aria-live="polite">' + r.n + '</span>'
+      +   '<button type="button" data-pinc="' + r.c.id + '" aria-label="Agregar un ' + nm + '">+</button>'
+      + '</div></li>';
+  }).join('');
+  $('#lines').innerHTML = packLine + sinFijos(its).map(i => {
     const nm = esc(i.p.marca + ' ' + i.p.modelo);
     return '<li class="line">'
       + '<p class="ln-name">' + nm + '</p>'
-      + '<p class="ln-total">' + money(i.total) + '</p>'
+      + '<p class="ln-total">' + money(i.price * i.q) + '</p>'
       + '<p class="ln-size">' + nameOf(i.p, i.ml) + ' · ' + money(i.price) + ' c/u</p>'
       + '<div class="step">'
       +   '<button type="button" data-dec="' + i.key + '" aria-label="Quitar una unidad de ' + nm + ', ' + nameOf(i.p, i.ml) + '">−</button>'
@@ -637,12 +651,11 @@ function renderCart(){
       +   '<button type="button" data-inc="' + i.key + '" aria-label="Agregar una unidad de ' + nm + ', ' + nameOf(i.p, i.ml) + '">+</button>'
       + '</div></li>';
   }).join('') + giftLine;
-  $('#sum').innerHTML = '<div><dt>Subtotal</dt><dd>' + money(t.sub) + '</dd></div>'
+  $('#sum').innerHTML = '<div><dt>Subtotal</dt><dd>' + money(t.sub - t.fj.reduce((a, r) => a + r.dto, 0)) + '</dd></div>'
     + g.list.filter(r => r.n).map(r => '<div><dt>' + esc(r.pack.nombre) + '</dt><dd>' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + '</dd></div>').join('')
     + (t.dtoP > 0 ? '<div><dt>Rebaja Promo Elixir Pack</dt><dd>−' + money(t.dtoP) + '</dd></div>' : '')
-    + t.fj.map(r => '<div><dt>Rebaja ' + esc(nomFijo(r.c)) + (r.n > 1 ? ' × ' + r.n : '') + '</dt><dd>−' + money(r.dto) + '</dd></div>').join('')
     + (CONFIG.itbms > 0 ? '<div><dt>ITBMS (' + Math.round(CONFIG.itbms * 100) + '%)</dt><dd>' + money(t.tax) + '</dd></div>' : '')
-    + (function(){ const ev = envioDe(state); return '<div><dt>Envío</dt><dd>' + (ev.tipo === 'retiro' ? 'No aplica' : 'Por confirmar') + '</dd></div>'; })();
+    + (function(){ const ev = envioDe(state); return ev.tipo === 'elegir' ? '' : '<div><dt>' + (ev.tipo === 'retiro' ? 'Entrega en el Metro' : 'Envío') + '</dt><dd>' + (ev.tipo === 'retiro' ? 'Gratis' : 'Por confirmar') + '</dd></div>'; })();
   $('#tot').textContent = money(totalFinal(state));
   $('#tot-label').textContent = totalLabel(state);
   updateSend();
@@ -652,15 +665,27 @@ function renderCart(){
 const PROV_METRO = ['Panamá', 'Panamá Oeste'];
 function reglasEntrega(){
   const f = state.form, hayMetro = PROV_METRO.includes(f.prov);
-  if(!hayMetro) f.entrega = 'Domicilio';
+  if(!hayMetro){ f.entrega = 'Domicilio'; f.auto = 1; }              /* interior: solo hay envío */
+  else if(f.auto){ f.entrega = ''; delete f.auto; }                 /* volvió a Panamá: que elija */
+  $('#e-dom-t').textContent = hayMetro ? 'A domicilio' : 'Envío a ' + f.prov;
+  $('#e-dom').closest('.seg2').style.gridTemplateColumns = hayMetro ? '' : '1fr';
   $('#e-ret').disabled = !hayMetro;
   $('#e-ret').closest('label').style.display = hayMetro ? '' : 'none';
   $('#e-dom').checked = f.entrega === 'Domicilio'; $('#e-ret').checked = f.entrega === 'Estación del Metro';
-  const pagos = f.entrega === 'Estación del Metro' ? CONFIG.pagos : CONFIG.pagos.filter(p => p !== 'Efectivo');
-  if(f.pago && !pagos.includes(f.pago)) f.pago = '';
-  const sel = $('#f-pago'), html = '<option value="">Elige un método</option>' + pagos.map(p => '<option>' + esc(p) + '</option>').join('');
-  if(sel.dataset.ops !== pagos.join('|')){ sel.innerHTML = html; sel.dataset.ops = pagos.join('|'); }
+  /* Efectivo siempre a la vista; con envío queda apagado porque ese pedido se paga antes */
+  const sinEf = f.entrega === 'Domicilio', clave = CONFIG.pagos.join('|') + sinEf;
+  if(sinEf && f.pago === 'Efectivo') f.pago = '';
+  const sel = $('#f-pago'), html = '<option value="">Elige un método</option>' + CONFIG.pagos.map(p => { const no = sinEf && p === 'Efectivo'; return '<option value="' + esc(p) + '"' + (no ? ' disabled' : '') + '>' + esc(p) + (no ? ' (solo en el Metro)' : '') + '</option>'; }).join('');
+  if(sel.dataset.ops !== clave){ sel.innerHTML = html; sel.dataset.ops = clave; }
   sel.value = f.pago;
+}
+/* Costo del envío: se lee solo después de elegir envío, con el monto de esa provincia (mismos precios de entregas.html) */
+function notaEnvio(f){
+  const paga = ' Se paga junto con tu pedido, por Yappy o transferencia.';
+  if(PROV_METRO.includes(f.prov)) return 'Coordinamos tu dirección por WhatsApp y te decimos el costo exacto del envío antes de que pagues.' + paga;
+  if(f.prov === 'Darién') return 'Te decimos por WhatsApp el costo exacto del envío a Darién antes de que pagues.' + paga;
+  const uno = f.prov === 'Bocas del Toro' ? '$8.50' : '$6.50';
+  return 'Envío a ' + f.prov + ', de sucursal a sucursal: Ferguson desde $5.00 (aprox.) o Uno Express desde ' + uno + '. Te confirmamos el monto según tu sucursal antes de que pagues.' + paga;
 }
 function updateSend(){
   reglasEntrega();
@@ -669,7 +694,8 @@ function updateSend(){
   $('#preview').value = msg;
   const dom = state.form.entrega === 'Domicilio';
   $('#dom-note').hidden = !dom;
-  $('#ret-note').hidden = dom;
+  $('#dom-note').textContent = dom ? notaEnvio(state.form) : '';
+  $('#ret-note').hidden = state.form.entrega !== 'Estación del Metro';
   $('#tot-label').textContent = totalLabel(state);
 }
 function syncForm(){
@@ -721,6 +747,13 @@ $('#scrim').addEventListener('click', closeCart);
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && $('#drawer').classList.contains('on')) closeCart(); });
 
 $('#lines').addEventListener('click', e => {
+  const pk = e.target.closest('[data-pinc],[data-pdec]');
+  if(pk){
+    const mas = !!pk.dataset.pinc, c = FIJOS.find(x => x.id === (pk.dataset.pinc || pk.dataset.pdec));
+    if(mas) soltarEnviado();
+    c.ps.forEach(x => { const k = x[0] + '|' + c.ml; state.cart[k] = (state.cart[k] || 0) + (mas ? 1 : -1); if(state.cart[k] <= 0) delete state.cart[k]; });
+    saveCart(); renderCart(); return;
+  }
   const inc = e.target.closest('[data-inc]'), dec = e.target.closest('[data-dec]');
   if(inc){ soltarEnviado(); state.cart[inc.dataset.inc] = (state.cart[inc.dataset.inc] || 0) + 1; }
   else if(dec){
@@ -734,7 +767,7 @@ const FIELDS = { 'f-nombre':'nombre', 'f-apellido':'apellido', 'f-tel':'tel', 'f
 $('#form').addEventListener('input', e => {
   const k = FIELDS[e.target.id];
   if(k){ state.form[k] = e.target.value; e.target.classList.remove('bad'); }
-  else if(e.target.name === 'entrega'){ state.form.entrega = e.target.value; }
+  else if(e.target.name === 'entrega'){ state.form.entrega = e.target.value; $('#e-ret').classList.remove('bad'); }
   if(e.target.id === 'f-fuente') $('#ref-box').hidden = e.target.value !== F_REC;
   saveForm(); updateSend();
   if(e.target.name === 'entrega' || e.target.id === 'f-prov') renderCart();

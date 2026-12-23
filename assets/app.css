@@ -865,3 +865,15 @@ a.ptag:hover{text-decoration:underline}
 .cb-ent{margin:0;text-align:center;font-size:12.5px;letter-spacing:.04em;color:#9fd88a}
 .cb-ent.bp{color:var(--muted)}
 .cb-gp{position:absolute;left:0;right:0;bottom:calc(var(--fl) - 34px);z-index:6;pointer-events:none;text-align:center;font:600 12.5px/1.2 var(--body);letter-spacing:.28em;text-indent:.28em;text-transform:uppercase;color:#F0B64A;text-shadow:0 1px 6px #000,0 0 10px #000}
+
+/* Pedido: textos de ayuda tranquilos y pack en una sola línea */
+.drawer .hint,#drawer .hint{margin:0;text-align:left;font:400 14px/1.45 var(--body);letter-spacing:0;text-transform:none;color:var(--muted)}
+.line.pk .ln-total s{color:var(--muted);font-weight:400;font-size:13px;margin-right:4px}
+.line.pk .ln-size{line-height:1.45}.line.pk .ln-size b{color:var(--gold-hi);font-weight:600}
+.seg2 input.bad + .opt{border-color:var(--warn)}
+/* Escríbenos: ayuda discreta; el verde fuerte queda solo para «Enviar pedido por WhatsApp» */
+.fab,.fab:hover{background:#14110d;color:var(--gold-hi);border:1px solid var(--gold);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.fab{width:46px;height:46px}.fab svg{width:21px;height:21px}
+@media (min-width:640px){.fab{width:auto;height:44px;padding:0 16px 0 13px}}
+#drawer .hint{margin:0 0 14px}
+.seg2 label{display:flex}.seg2 .opt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center}
