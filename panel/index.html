@@ -826,11 +826,16 @@ const MAT_USO = { m2:'u2', d5:'u5', d10:'u10', frasco:'uFr' };
 // Un pedido usa los insumos "por pedido" (caja, bolsita, chocolate…) solo si lleva decants: el frasco completo va en su caja con bolsa grande y sticker (uFr).
 const llevaDecants = o => (o.items || []).some(x => num(x.ml) === 5 || num(x.ml) === 10);
 function insCosto(i) { let n = 0, c = 0; (i.entradas || []).forEach(e => { if (num(e.n) > 0 && num(e.c) > 0) { n += num(e.n); c += num(e.c); } }); return n > 0 ? c / n : 0; }
+/* Cajas para 3 decants («Caja para 3 decants de 5ml / 10ml»): una por cada 3 decants de ese tamaño en el pedido. El decant suelto va sin caja: bolsita y chocolate. */
+const cajaMl = i => { const m = /caja.*\b3\b.*?(5|10)\s*ml/i.exec(i.nombre || ''); return m ? +m[1] : 0; };
+const cajasDe = (o, ml) => Math.floor(sum((o && o.items || []).filter(x => num(x.ml) === ml), x => num(x.qty)) / 3);
 function insUsado(i) {
   let u = 0;
+  const cj = cajaMl(i);
   S.pedidos.forEach(o => {
     if (o.estado === 'Cancelado') return;
     if (i.desdeTs && o.creado ? num(o.creado) < num(i.desdeTs) : (o.fecha || '') <= (i.desde || '0000-01-01')) return;   // lo anterior ya estaba contado en tu stock inicial
+    if (cj) { u += cajasDe(o, cj); return; }
     (o.items || []).forEach(x => { if (num(x.ml) === 5) u += num(i.u5) * num(x.qty); else if (num(x.ml) === 10) u += num(i.u10) * num(x.qty); else if (num(x.ml) === 100) u += num(i.uFr) * num(x.qty); });
     u += num(i.u2) * sum(o.muestras || [], m => num(m.qty));
     if (llevaDecants(o)) u += num(i.uPed);
@@ -844,10 +849,10 @@ function insInfo(i) {
 // Costo de materiales por unidad vendida: si registraste insumos con su costo, sale de ellos; si no, de lo que pusiste en Ajustes.
 function costoMat(k) {
   const man = num(C().costos[k]), u = MAT_USO[k]; if (!u) return man;
-  const t = sum(S.insumos, i => num(i[u]) * insCosto(i));
+  const t = sum(S.insumos, i => cajaMl(i) ? 0 : num(i[u]) * insCosto(i));
   return t > 0 ? t : man;
 }
-const costoPorPedido = () => sum(S.insumos, i => num(i.uPed) * insCosto(i));   // caja, bolsa, chocolate…: se usan una vez por pedido
+const costoPorPedido = o => sum(S.insumos, i => (cajaMl(i) ? cajasDe(o, cajaMl(i)) : num(i.uPed)) * insCosto(i));   // bolsita, chocolate…: una vez por pedido; cajas: una por cada 3 decants del mismo tamaño
 function unitCost(p, ml) {
   const s = D[p.id];
   return mlReal(p, ml) * (s ? s.costoMl : 0) + costoMat(COSTO_KEY[ml]);
@@ -902,7 +907,7 @@ function calcOrder(o) {
   let costo = 0;
   (o.items || []).forEach(i => { const p = perfumeById(i.perfumeId); if (p) costo += num(i.qty) * unitCost(p, num(i.ml)); });
   (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, 2); });
-  if (llevaDecants(o)) costo += costoPorPedido();
+  if (llevaDecants(o)) costo += costoPorPedido(o);
   return { subtotal:r2(subtotal), ventaNeta:r2(ventaNeta), itbms:r2(itbms), total:r2(total), costo:r2(costo), ganancia:r2(ventaNeta - costo) };
 }
 // Ganancia separada en frasco en caja sellada (ml 100) y decants (los demás tamaños). Reparte lo guardado en cada pedido, así la suma siempre da la ganancia total.
@@ -921,7 +926,7 @@ function gananciaTipos(os) {
     let cFr = 0, cDec = 0;
     its.forEach(i => { const p = perfumeById(i.perfumeId); if (!p) return; const c = num(i.qty) * unitCost(p, num(i.ml)); if (esFr(i)) cFr += c; else cDec += c; });
     (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) cDec += num(m.qty) * unitCost(p, 2); });
-    if (llevaDecants(o)) cDec += costoPorPedido();
+    if (llevaDecants(o)) cDec += costoPorPedido(o);
     const kf = cFr + cDec > 0 ? cFr / (cFr + cDec) : sh;
     r.fr.ven += vn * sh; r.dec.ven += vn * (1 - sh);
     r.fr.costo += co * kf; r.dec.costo += co * (1 - kf);
@@ -2821,6 +2826,7 @@ function usoTxt(i) {
   if (num(i.u5)) t.push(nf1(i.u5) + ' por decant 5 ml');
   if (num(i.u10)) t.push(nf1(i.u10) + ' por decant 10 ml');
   if (num(i.uFr)) t.push(nf1(i.uFr) + ' por frasco completo');
+  if (cajaMl(i)) return '1 por cada 3 decants de ' + cajaMl(i) + ' ml';
   if (num(i.uPed)) t.push(nf1(i.uPed) + ' por pedido con decants');
   return t.length ? t.join(' · ') : 'Sin uso definido: no se descuenta solo';
 }
@@ -2833,7 +2839,7 @@ VIEWS.insumos = function () {
   return '<div class="pagehead"><div><h1>Insumos</h1><p>Frascos, cajas y stickers. Se descuentan solos con cada pedido.</p></div><button class="btn small" type="button" data-act="newInsumo">' + ic('plus') + 'Insumo</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><small>Insumos</small><b>' + l.length + '</b><i>registrados</i></div><div class="kpi"><small>Con alerta</small><b>' + alertas + '</b><i>por reponer</i></div><div class="kpi"><small>Material 10 ml</small><b>' + money(costoMat('d10')) + '</b><i>por decant</i></div></div>' +
     '<h2 class="sec">Costo real de materiales</h2>' +
-    '<div class="card stack"><div class="totbox">' + fila('Decant Sorpresa 2 ml', costoMat('m2')) + fila('Decant 5 ml', costoMat('d5')) + fila('Decant 10 ml', costoMat('d10')) + fila('Frasco completo (bolsa grande y sticker)', costoMat('frasco')) + fila('Por pedido con decants (caja, bolsita…)', costoPorPedido()) + '</div>' +
+    '<div class="card stack"><div class="totbox">' + fila('Decant Sorpresa 2 ml', costoMat('m2')) + fila('Decant 5 ml', costoMat('d5')) + fila('Decant 10 ml', costoMat('d10')) + fila('Frasco completo (bolsa grande y sticker)', costoMat('frasco')) + fila('Por pedido con decants (bolsita, chocolate…)', costoPorPedido()) + S.insumos.filter(cajaMl).map(i => fila('Caja, por cada 3 decants de ' + cajaMl(i) + ' ml', insCosto(i))).join('') + '</div>' +
     '<small style="color:var(--muted)">' + (desdeInsumos ? 'Calculado con el costo de tus insumos. Este valor ya entra en el margen de cada perfume y en la ganancia de cada pedido.' : 'Todavía se toma de Ajustes. Registra tus insumos con su costo y el panel lo calcula solo.') + '</small></div>' +
     '<h2 class="sec">Tus insumos</h2>' +
     (l.length ? '<div class="card flat">' + l.map(({ i, f }) => '<button class="row" type="button" data-act="openInsumo" data-id="' + esc(i.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(i.nombre) + '</div><div class="s">Quedan <b>' + nf1(Math.max(0, f.stock)) + '</b>' + (f.costo > 0 ? ' · ' + money(f.costo) + ' c/u' : '') + '</div><div class="s">' + esc(usoTxt(i)) + '</div></span><span class="r"><span class="chip ' + (f.tone === 'out' ? 'bad' : f.tone === 'low' ? 'acc' : 'ok') + '">' + f.label + '</span></span></button>').join('') + '</div>'
@@ -2856,6 +2862,7 @@ function openInsumo(id, pre) {
     <label class="fld"><span>Avisarme cuando queden (unid)</span><input id="in-min" type="number" min="0" step="1" inputmode="numeric" value="${esc(d.minimo)}" placeholder="10"></label>
     <h3>¿Dónde se usa?</h3>
     <small style="color:var(--muted);margin-top:-8px">Cuántas unidades gasta cada venta. Por ejemplo, un frasco de 10 ml: 1 por decant de 10 ml. Una caja: 1 por pedido. Puedes usar decimales (0.33 = una caja cada 3 decants).</small>
+    ${cajaMl(d) ? '<div class="note">Esta caja se cuenta sola: 1 por cada 3 decants de ' + cajaMl(d) + ' ml del pedido. Los números de abajo no se usan para ella.</div>' : ''}
     <div class="g2">${uf('u2', 'Por Sorpresa 2 ml')}${uf('u5', 'Por decant 5 ml')}${uf('u10', 'Por decant 10 ml')}${uf('uFr', 'Por frasco completo')}${uf('uPed', 'Por pedido con decants')}</div>
     ${ex && hist ? `<h3>Movimientos</h3><div class="card flat" style="background:var(--bg)">${hist}</div>` : ''}
     ${ex ? `<button class="btn danger small" type="button" data-act="askDel" style="align-self:flex-start">${ic('trash')}Eliminar insumo</button><div class="note bad" id="del-box" hidden>Se borra el insumo y su historial. No se puede deshacer.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger small" type="button" data-act="delInsumo" data-id="${esc(ex.id)}">Sí, eliminar</button><button class="btn ghost small" type="button" data-act="askDel">No</button></div></div>` : ''}</div>`,
@@ -3595,12 +3602,13 @@ function cbBase() {
   const f = S.cb, ps = S.perfumes.filter(p => p.estado !== 'INACTIVO' && (!f.cat || p.tipo === f.cat) && num(p.precios && p.precios[10]) > 0 && D[p.id] && num(D[p.id].costoRepMl) > 0);
   if (!ps.length) return null;
   const avg = a => a.reduce((x, y) => x + y, 0) / a.length, c2 = ps.map(p => unitCostRep(p, 2));
-  return { n:ps.length, precio:avg(ps.map(p => num(p.precios[10]))), costo10:avg(ps.map(p => unitCostRep(p, 10))), costo2:f.sorp === 'min' ? Math.min(...c2) : f.sorp === 'max' ? Math.max(...c2) : avg(c2), caja:costoPorPedido() };
+  return { n:ps.length, precio:avg(ps.map(p => num(p.precios[10]))), costo10:avg(ps.map(p => unitCostRep(p, 10))), costo2:f.sorp === 'min' ? Math.min(...c2) : f.sorp === 'max' ? Math.max(...c2) : avg(c2), caja:costoPorPedido(), caja10:costoPorPedido({ items:[{ ml:10, qty:3 }] }) - costoPorPedido() };
 }
 function cbCalc(b, n, m) {
-  const venta = n * b.precio, costo = n * b.costo10 + m * b.costo2 + b.caja, gan = venta - costo, marg = venta > 0 ? gan / venta : 0;
-  const maxM = b.costo2 > 0 ? Math.max(0, Math.floor((venta * (1 - C().margenMin) - n * b.costo10 - b.caja) / b.costo2 + 1e-9)) : null;
-  return { n, m, venta, costo, gan, marg, regalo:m * b.costo2, maxM, ganSin:venta - n * b.costo10 - b.caja };
+  const emp = b.caja + Math.floor(n / 3) * b.caja10;   // empaque del pedido más una caja por cada 3 decants
+  const venta = n * b.precio, costo = n * b.costo10 + m * b.costo2 + emp, gan = venta - costo, marg = venta > 0 ? gan / venta : 0;
+  const maxM = b.costo2 > 0 ? Math.max(0, Math.floor((venta * (1 - C().margenMin) - n * b.costo10 - emp) / b.costo2 + 1e-9)) : null;
+  return { n, m, venta, costo, gan, marg, regalo:m * b.costo2, maxM, ganSin:venta - n * b.costo10 - emp };
 }
 const cbChip = m => { const c = C(); return m >= c.margenObj ? '<span class="chip ok">Buen margen</span>' : m >= c.margenMin ? '<span class="chip acc">Margen justo</span>' : '<span class="chip bad">Margen bajo</span>'; };
 function cbCard(r, titulo) {
@@ -3620,7 +3628,7 @@ VIEWS.combos = function () {
   return '<div class="pagehead"><div><h1>Combos y promos</h1><p>Cuánto ganas con cada combo de Decants Sorpresa</p></div></div>' +
     '<div class="seg" style="margin-top:14px" role="group" aria-label="Categoría">' + chip('cat', '', 'Todas', f.cat) + CATS.map(c => chip('cat', c, c === 'Árabe' ? 'Árabes' : c === 'Diseñador' ? 'Diseñadores' : 'Nicho', f.cat)).join('') + '</div>' +
     '<div class="seg" role="group" aria-label="Costo del Decant Sorpresa">' + chip('sorp', 'min', 'Sorpresa barata', f.sorp) + chip('sorp', 'prom', 'Promedio', f.sorp) + chip('sorp', 'max', 'Sorpresa cara', f.sorp) + '</div>' +
-    (b ? '<small style="color:var(--muted);display:block;margin:6px 0 12px">Usa el precio y costo promedio de ' + b.n + (b.n === 1 ? ' perfume' : ' perfumes') + ' (decant 10 ml: ' + money(b.precio) + ' de venta, ' + money(b.costo10) + ' de costo). La Sorpresa de 2 ml te cuesta ' + money(b.costo2) + (b.caja > 0 ? ', y cada pedido gasta ' + money(b.caja) + ' en empaque' : '') + '.</small>' +
+    (b ? '<small style="color:var(--muted);display:block;margin:6px 0 12px">Usa el precio y costo promedio de ' + b.n + (b.n === 1 ? ' perfume' : ' perfumes') + ' (decant 10 ml: ' + money(b.precio) + ' de venta, ' + money(b.costo10) + ' de costo). La Sorpresa de 2 ml te cuesta ' + money(b.costo2) + (b.caja > 0 ? ', y cada pedido gasta ' + money(b.caja) + ' en empaque' : '') + (b.caja10 > 0 ? ', más ' + money(b.caja10) + ' por cada caja de 3' : '') + '.</small>' +
       (niv.length ? '<h2 class="sec">Tus combos actuales</h2><div class="stack">' + niv.map(t => cbCard(cbCalc(b, num(t.min), num(t.muestras)), t.min + ' decants → ' + t.muestras + (num(t.muestras) === 1 ? ' Sorpresa gratis' : ' Sorpresas gratis'))).join('') + '</div>' : '<div class="card empty"><b>No tienes combos activos</b>Créalos en Catálogo → Promo.</div>') +
       '<h2 class="sec">Probar otro combo</h2><div class="card stack"><div class="g2"><label class="fld"><span>Decants de 10 ml</span><input data-cb="n" type="number" min="1" step="1" inputmode="numeric" value="' + esc(f.n) + '"></label><label class="fld"><span>Sorpresas gratis</span><input data-cb="m" type="number" min="0" step="1" inputmode="numeric" value="' + esc(f.m) + '"></label></div><div id="cb-out">' + cbProbarHTML(b) + '</div></div>'
       : '<div class="card empty" style="margin-top:12px"><b>Faltan datos</b>Para calcular necesito perfumes con precio de 10 ml y costo cargado' + (f.cat ? ' en esta categoría' : '') + '. Registra tus compras o el costo en el perfume.</div>') +
