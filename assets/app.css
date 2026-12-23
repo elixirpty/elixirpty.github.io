@@ -899,3 +899,5 @@ a.ptag:hover{text-decoration:underline}
 .cb-tit{position:absolute;top:13px;left:0;right:0;z-index:5;text-align:center;font:700 28px/1.15 var(--display);letter-spacing:.14em;text-indent:.14em;text-transform:uppercase;background:linear-gradient(180deg,#fff3c0,#f0c35a 55%,#c98420);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8));pointer-events:none;transition:opacity .3s ease}
 .cb.nt-on .cb-tit{opacity:0}
 .cb-stage{height:calc(62px + var(--bx) + var(--fl))}
+/* Escríbenos en verde WhatsApp sobre negro */
+.fab,.fab:hover{color:var(--wa);border-color:var(--wa)}

@@ -593,12 +593,28 @@ function add(id, ml, btn){
   const key = id + '|' + ml;
   soltarEnviado();
   state.cart[key] = (state.cart[key] || 0) + 1;
+  paso('1-agrego');
   saveCart(); renderCart();
   if(btn){
     const t = btn.querySelector('[data-add-t]');
     btn.classList.add('ok'); t.textContent = 'Agregado';
     setTimeout(() => { btn.classList.remove('ok'); t.textContent = 'Agregar al pedido'; }, 900);
   }
+}
+
+/* ---- Medición de los pasos del pedido (GoatCounter, anónima): solo el nombre del paso, una vez por visita; nunca datos del cliente ---- */
+const PASOS = { '1-agrego':'Agregó al pedido', '1-agrego-pack':'Agregó un pack', '2-abrio':'Abrió el pedido', '3-datos':'Empezó sus datos', '4-falto':'Tocó enviar y le faltaron datos', '5-envio':'Envió el pedido' };
+const pasosVistos = {};
+function paso(id, campo){
+  const path = 'pedido-' + id + (campo ? '-' + campo : '');
+  try { if(pasosVistos[path] || sessionStorage.getItem('elx_' + path)) return; sessionStorage.setItem('elx_' + path, '1'); } catch(e) {}
+  pasosVistos[path] = 1;
+  let n = 0;
+  (function ir(){
+    const g = window.goatcounter;
+    if(g && g.count){ try { g.count({ path, title:PASOS[id] + (campo ? ': ' + campo : ''), event:true }); } catch(e) {} }
+    else if(n++ < 20) setTimeout(ir, 500);
+  })();
 }
 
 /* ---- Pedido ---- */
@@ -727,6 +743,7 @@ function toast(msg){
 
 /* ---- Panel ---- */
 function openCart(from){
+  if(cartItems(state.cart).length) paso('2-abrio');
   opener = from || null;
   $('#page').inert = true;
   const d = $('#drawer'); d.inert = false; d.classList.add('on');
@@ -767,6 +784,7 @@ $('#lines').addEventListener('click', e => {
 
 const FIELDS = { 'f-nombre':'nombre', 'f-apellido':'apellido', 'f-tel':'tel', 'f-correo':'correo', 'f-prov':'prov', 'f-fuente':'fuente', 'f-referido':'referido', 'f-pago':'pago', 'f-notas':'notas' };
 $('#form').addEventListener('input', e => {
+  paso('3-datos');
   const k = FIELDS[e.target.id];
   if(k){ state.form[k] = e.target.value; e.target.classList.remove('bad'); }
   else if(e.target.name === 'entrega'){ state.form.entrega = e.target.value; $('#e-ret').classList.remove('bad'); }
@@ -778,6 +796,7 @@ $('#form').addEventListener('change', e => { if(e.target.id === 'f-pago'){ state
 $('#form').addEventListener('submit', e => e.preventDefault());
 
 function terminarEnvio(){
+  paso('5-envio');
   marcarEnviado();
   $('#sent-code').textContent = state.code;
   $('#sent').hidden = false;
@@ -803,7 +822,7 @@ function copiarAlPanel(msg){
 let enviando = false;
 $('#send').addEventListener('click', async e => {
   const errs = validate(state);
-  if(errs.length){ e.preventDefault(); showErrors(errs); return; }
+  if(errs.length){ e.preventDefault(); paso('4-falto'); errs.forEach(x => { if(x[0]) paso('4-falto', x[0].replace('f-', '').replace('e-ret', 'entrega')); }); showErrors(errs); return; }
   clearErrors();
   if(state.code){ copiarAlPanel(buildMessage(state)); terminarEnvio(); return; }      /* código ya asignado: el enlace abre WhatsApp tal cual */
   e.preventDefault();
@@ -1114,6 +1133,7 @@ if($('#combos')){
         const ml = +ab.dataset.ml, r = comboCalc(x.c, ml); if(!r) return;
         soltarEnviado();
         r.ps.forEach(y => { const k = y.p.id + '|' + ml; state.cart[k] = (state.cart[k] || 0) + 1; });
+        paso('1-agrego-pack');
         saveCart(); renderCart();
         const t = ab.querySelector('[data-cb-t]'); ab.classList.add('ok'); t.textContent = 'Pack agregado';
         setTimeout(() => { ab.classList.remove('ok'); t.textContent = 'Quiero este pack'; }, 1800);
