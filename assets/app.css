@@ -909,4 +909,4 @@ a.ptag:hover{text-decoration:underline}
 #grid .card{min-width:0}#grid .card img{max-width:100%}
 .wrap:has(#grid){max-width:1240px}
 }
-@media (min-width:900px){#grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
+@media (min-width:820px){#grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}}
