@@ -191,6 +191,8 @@ button.row:hover{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 /* Pedido: líneas */
 .oline{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
 .oline .full{grid-column:1/-1}
+.pkbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.pkbtns .btn{flex-direction:column;gap:0;padding:8px 4px;line-height:1.3}
 .oline .l3{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:end;grid-column:1/-1}
 .oline input,.oline select{width:100%;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 10px;min-height:42px;font-size:16px}
 .totbox{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--bg);display:grid;gap:5px}
@@ -780,7 +782,7 @@ function derive() {
   S.pedidos.forEach(o => {
     if (o.estado === 'Cancelado') return;
     (o.items || []).forEach(i => { const s = st[i.perfumeId]; if (!s) return; s.sal += mlReal(pm[i.perfumeId], i.ml) * num(i.qty); s.ven[i.ml] = (s.ven[i.ml] || 0) + num(i.qty); s.ingreso += num(i.qty) * num(i.precio); });
-    (o.muestras || []).forEach(m => { const s = st[m.perfumeId]; if (!s) return; s.sal += 2 * num(m.qty); s.ven[2] += num(m.qty); });
+    (o.muestras || []).forEach(m => { const s = st[m.perfumeId]; if (!s) return; s.sal += mlMu(m) * num(m.qty); s.ven[mlMu(m)] = (s.ven[mlMu(m)] || 0) + num(m.qty); });
   });
   S.ajustes.forEach(a => { const s = st[a.perfumeId]; if (s) s.aj += num(a.ml); });
   const ult = {};   // última compra de cada perfume (por fecha; empate: la más reciente creada)
@@ -840,7 +842,7 @@ function insUsado(i) {
     if (i.desdeTs && o.creado ? num(o.creado) < num(i.desdeTs) : (o.fecha || '') <= (i.desde || '0000-01-01')) return;   // lo anterior ya estaba contado en tu stock inicial
     if (cj) { u += cajasDe(o, cj); return; }
     (o.items || []).forEach(x => { if (num(x.ml) === 5) u += num(i.u5) * num(x.qty); else if (num(x.ml) === 10) u += num(i.u10) * num(x.qty); else if (num(x.ml) === 100) u += num(i.uFr) * num(x.qty); });
-    u += num(i.u2) * sum(o.muestras || [], m => num(m.qty));
+    u += sum(o.muestras || [], m => num(mlMu(m) === 5 ? i.u5 : i.u2) * num(m.qty));
     if (llevaDecants(o)) u += num(i.uPed);
   });
   return u;
@@ -882,7 +884,7 @@ const packDe = cat => C().packs.find(k => (!k.cat || k.cat === cat) && k.activo 
 // Combo libre: el pack cuenta los decants de 10 ml de cualquier categoría (si algún pack trajera categoría, solo cuenta esa). La muestra la elige ELIXIR.
 function promoPorPack(items) {
   return C().packs.filter(k => k.activo !== false && (k.niveles || []).length).map(k => {
-    const c = (items || []).filter(i => num(i.ml) === (num(k.ml) === 5 ? 5 : 10) && (!k.cat || catDe(i.perfumeId) === k.cat) && (!Array.isArray(k.ids) || k.ids.includes(i.perfumeId))).reduce((a, i) => a + num(i.qty), 0);
+    const c = (items || []).filter(i => !i.pack && num(i.ml) === (num(k.ml) === 5 ? 5 : 10) && (!k.cat || catDe(i.perfumeId) === k.cat) && (!Array.isArray(k.ids) || k.ids.includes(i.perfumeId))).reduce((a, i) => a + num(i.qty), 0);
     const tiers = k.niveles.slice().sort((a, b) => a.min - b.min);
     let n = 0; tiers.forEach(t => { if (c >= t.min) n = t.muestras; });
     const next = tiers.find(t => t.min > c) || null;
@@ -890,15 +892,15 @@ function promoPorPack(items) {
   });
 }
 function promoMuestras(items) { return promoPorPack(items).reduce((a, r) => a + r.n, 0); }
-function muestrasPorPack(muestras) {
-  const g = {};
-  (muestras || []).forEach(m => { const k = packDe(catDe(m.perfumeId)), nom = k ? k.nombre : 'Promo Elixir Packs'; g[nom] = (g[nom] || 0) + num(m.qty); });
-  return Object.entries(g).map(([nombre, n]) => ({ nombre, n }));
+function muestrasPorPack(muestras, items) {
+  const g = {}, dePack = (items || []).some(i => i.pack);
+  (muestras || []).forEach(m => { const k = dePack ? null : packDe(catDe(m.perfumeId)), nom = k ? k.nombre : 'Promo Elixir Packs', c = nom + '|' + mlMu(m); (g[c] || (g[c] = { nombre:nom, ml:mlMu(m), n:0 })).n += num(m.qty); });
+  return Object.values(g);
 }
 function consumo(items, muestras) {
   const m = {};
   (items || []).forEach(i => { m[i.perfumeId] = (m[i.perfumeId] || 0) + mlReal(perfumeById(i.perfumeId), i.ml) * num(i.qty); });
-  (muestras || []).forEach(x => { m[x.perfumeId] = (m[x.perfumeId] || 0) + 2 * num(x.qty); });
+  (muestras || []).forEach(x => { m[x.perfumeId] = (m[x.perfumeId] || 0) + mlMu(x) * num(x.qty); });
   return m;
 }
 function calcOrder(o) {
@@ -910,7 +912,7 @@ function calcOrder(o) {
   const total = ventaNeta + itbms + envio;
   let costo = 0;
   (o.items || []).forEach(i => { const p = perfumeById(i.perfumeId); if (p) costo += num(i.qty) * unitCost(p, num(i.ml)); });
-  (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, 2); });
+  (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, mlMu(m)); });
   if (llevaDecants(o)) costo += costoPorPedido(o);
   return { subtotal:r2(subtotal), ventaNeta:r2(ventaNeta), itbms:r2(itbms), total:r2(total), costo:r2(costo), ganancia:r2(ventaNeta - costo) };
 }
@@ -932,7 +934,7 @@ function gananciaTipos(os) {
     const sh = partePedido(o).sh, vn = num(o.ventaNeta), co = num(o.costo);
     let cFr = 0, cDec = 0;
     its.forEach(i => { const p = perfumeById(i.perfumeId); if (!p) return; const c = num(i.qty) * unitCost(p, num(i.ml)); if (esFr(i)) cFr += c; else cDec += c; });
-    (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) cDec += num(m.qty) * unitCost(p, 2); });
+    (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) cDec += num(m.qty) * unitCost(p, mlMu(m)); });
     if (llevaDecants(o)) cDec += costoPorPedido(o);
     const kf = cFr + cDec > 0 ? cFr / (cFr + cDec) : sh;
     r.fr.ven += vn * sh; r.dec.ven += vn * (1 - sh);
@@ -979,13 +981,41 @@ function nextPerfumeId() { let m = 0; S.perfumes.forEach(p => { const k = /^PF-(
 function nextId(col, prefix) { let m = 0; const re = new RegExp('^' + prefix + '-(\\d+)$'); (S[col] || []).forEach(x => { const k = re.exec(x.id || ''); if (k) m = Math.max(m, +k[1]); }); return prefix + '-' + String(m + 1).padStart(3, '0'); }
 function nextCodigo(tipo) { let m = 0; const re = new RegExp('^ELX-' + tipo + '-(\\d+)$'); (S.pedidos || []).forEach(o => { const k = re.exec(o.code || o.id || ''); if (k) m = Math.max(m, +k[1]); }); return 'ELX-' + tipo + '-' + String(m + 1).padStart(3, '0'); }
 const TIPOS_PED = { DEC:'Decants', PER:'Frasco sellado', PRO:'Promo' };
-// Packs a precio fijo de la página (los mismos de FIJOS en assets/app.js): si cambian allá, cámbialos aquí. Cada uno lleva un decant de cada perfume.
-const PACKS_FIJOS = [[5, 'PF-003', 'PF-011', 'PF-030'], [5, 'PF-004', 'PF-002', 'PF-011'], [5, 'PF-001', 'PF-008', 'PF-002'], [10, 'PF-040', 'PF-069', 'PF-026'], [10, 'PF-006', 'PF-034', 'PF-036'], [10, 'PF-027', 'PF-049', 'PF-064']];
+// Packs a precio fijo de la página (los mismos de FIJOS en assets/app.js): si cambian allá, cámbialos aquí. Cada uno lleva un decant de cada perfume y 1 Decant Sorpresa (de «regalo» ml; 2 si no dice).
+const PACKS_PED = [
+  { id:'classic', g:'Diseñadores', ml:5, nombre:'Pack Classic', precio:20, ps:['PF-003', 'PF-011', 'PF-030'] },
+  { id:'premium', g:'Diseñadores', ml:5, nombre:'Pack Premium', precio:25, ps:['PF-004', 'PF-002', 'PF-011'] },
+  { id:'legend', g:'Diseñadores', ml:5, regalo:5, nombre:'Pack Legend', precio:30, ps:['PF-001', 'PF-008', 'PF-002'] },
+  { id:'nueve', g:'Árabes', ml:10, nombre:'Pack Classic', precio:20, ps:['PF-040', 'PF-069', 'PF-026'] },
+  { id:'khamrah', g:'Árabes', ml:10, nombre:'Pack Premium', precio:20, ps:['PF-006', 'PF-034', 'PF-036'] },
+  { id:'supremo', g:'Árabes', ml:10, nombre:'Pack Legend', precio:25, ps:['PF-027', 'PF-049', 'PF-064'] }
+];
+const PACKS_FIJOS = PACKS_PED.map(k => [k.ml].concat(k.ps));
+const packPed = id => PACKS_PED.find(k => k.id === id) || null;
+const packNom = id => { const k = packPed(id); return k ? k.nombre + ' (' + k.g + ')' : 'Pack'; };
+const mlMu = m => num(m && m.ml) === 5 ? 5 : 2;   // el Decant Sorpresa es de 2 ml, salvo el de 5 ml del Pack Legend de diseñador
+// Reparte el precio del pack entre sus perfumes según su precio de lista; la suma siempre da el precio exacto.
+function packPartes(l) {
+  const w = l.ps.map(id => { const p = perfumeById(id); return num(p && p.precios && p.precios[l.ml]); }), ok = w.every(x => x > 0), t = ok ? sum(w, x => x) : l.ps.length, tot = Math.round(num(l.precio) * 100);
+  let r = tot;
+  return l.ps.map((id, i) => { const c = i === l.ps.length - 1 ? r : Math.round(tot * (ok ? w[i] : 1) / t); r -= c; return { perfumeId:id, precio:r2(c / 100) }; });
+}
+// Junta en una sola línea los perfumes que se guardaron como pack; lo demás queda igual.
+function juntarPacks(items) {
+  const out = []; let u = null;
+  (items || []).forEach(i => {
+    if (!i.pack) { u = null; out.push(Object.assign({}, i)); return; }
+    if (!u || u.pack !== i.pack || num(u.qty) !== num(i.qty) || u.ps.includes(i.perfumeId)) { u = { pack:i.pack, ml:num(i.ml), qty:num(i.qty), precio:0, ps:[] }; out.push(u); }
+    u.ps.push(i.perfumeId); u.precio = r2(u.precio + num(i.precio));
+  });
+  return out;
+}
+const packLista = l => l.ps.map(id => { const p = perfumeById(id); return p ? p.modelo : '?'; }).join(', ');
 // Promo si lleva muestra de regalo o un pack completo; si no, frasco sellado o decants.
 function tipoPedido(o) {
   if (esRegalia(o)) return 'REG';
   const its = ((o && o.items) || []).filter(i => num(i.qty) > 0);
-  if (((o && o.muestras) || []).length || PACKS_FIJOS.some(k => k.slice(1).every(id => its.some(i => i.perfumeId === id && num(i.ml) === k[0])))) return 'PRO';
+  if (((o && o.muestras) || []).length || its.some(i => i.pack) || PACKS_FIJOS.some(k => k.slice(1).every(id => its.some(i => i.perfumeId === id && num(i.ml) === k[0])))) return 'PRO';
   return its.some(i => num(i.ml) >= 100) ? 'PER' : 'DEC';
 }
 const tipoDraft = d => TIPOS_PED[d._tipo] ? d._tipo : tipoPedido(d);
@@ -1167,7 +1197,7 @@ function payLines(o) {
   return t + '<span class="pl"><i>Abonado</i><b>' + money(p.ab) + '</b></span>' + (p.ok ? '<span class="pl fin"><i>Saldo</i><b>Pagado</b></span>' : '<span class="pl due"><i>Saldo</i><b>' + money(p.saldo) + '</b></span>');
 }
 function resumenItems(o) {
-  const t = (o.items || []).map(i => { const p = perfumeById(i.perfumeId); if (p === REG) return 'Regalía'; return num(i.qty) + '× ' + (p ? p.modelo : '?') + ' ' + (num(i.ml) === 100 ? 'frasco ' + mlFrasco(p) : i.ml) + ' ml'; });
+  const t = juntarPacks(o.items).map(i => { if (i.pack) return num(i.qty) + '× ' + packNom(i.pack); const p = perfumeById(i.perfumeId); if (p === REG) return 'Regalía'; return num(i.qty) + '× ' + (p ? p.modelo : '?') + ' ' + (num(i.ml) === 100 ? 'frasco ' + mlFrasco(p) : i.ml) + ' ml'; });
   return t.length > 2 ? t.slice(0, 2).join(', ') + ' +' + (t.length - 2) : t.join(', ');
 }
 function orderRow(o) {
@@ -1568,8 +1598,8 @@ function openOrder(id) {
   const o = S.pedidos.find(x => x.id === id); if (!o) return;
   if ((o.origen === 'chatbot' || o.origen === 'web') && !o.visto) saveDoc('pedidos', Object.assign({}, o, { visto:true }));   // ya lo vio: se apaga el aviso
   const saldo = r2(num(o.total) - num(o.pagado));
-  const lines = (o.items || []).map(i => { const pf = perfumeById(i.perfumeId); return `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">${esc(nombreP(pf))}</div><div class="s">${esc(presName(i.perfumeId, i.ml))} × ${num(i.qty)} · ${money(num(i.precio))} c/u${pf && pf.sku ? ' · <span class="code">' + esc(pf.sku) + '</span>' : ''}</div></span><span class="amt">${money(num(i.qty) * num(i.precio))}</span></div>`; }).join('');
-  const mu = (o.muestras || []).map(m => `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">Muestra sorpresa 2 ml · ${esc(nombreP(perfumeById(m.perfumeId)))}</div><div class="s">${esc((muestrasPorPack([m])[0] || {}).nombre || 'Promo Elixir Packs')} × ${num(m.qty)}</div></span><span class="amt">Gratis</span></div>`).join('');
+  const lines = juntarPacks(o.items).map(i => { if (i.pack) return `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">${esc(packNom(i.pack))}</div><div class="s">${i.ps.length} decants de ${i.ml} ml × ${num(i.qty)} · ${money(i.precio)} c/u</div><div class="s">${esc(packLista(i))}</div></span><span class="amt">${money(num(i.qty) * i.precio)}</span></div>`; const pf = perfumeById(i.perfumeId); return `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">${esc(nombreP(pf))}</div><div class="s">${esc(presName(i.perfumeId, i.ml))} × ${num(i.qty)} · ${money(num(i.precio))} c/u${pf && pf.sku ? ' · <span class="code">' + esc(pf.sku) + '</span>' : ''}</div></span><span class="amt">${money(num(i.qty) * num(i.precio))}</span></div>`; }).join('');
+  const mu = (o.muestras || []).map(m => `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">Muestra sorpresa ${mlMu(m)} ml · ${esc(nombreP(perfumeById(m.perfumeId)))}</div><div class="s">${esc((muestrasPorPack([m], o.items)[0] || {}).nombre || 'Promo Elixir Packs')} × ${num(m.qty)}</div></span><span class="amt">Gratis</span></div>`).join('');
   const T = waTemplates(o);
   const nCola = { i:numDia(o), n:totDia(o) };
   const dl = [['Entrega', o.entrega], o.entrega === 'Domicilio' && o.sector ? ['Sector', sectorTxt(o) + (o.zona ? ' · ' + o.zona : '')] : null, o.entrega === 'Domicilio' ? ['Dirección', o.dir || '—'] : null, ['Fecha', o.fechaEntrega ? `${diaDe(o.fechaEntrega)} ${fmtD(o.fechaEntrega)}` : '—'], ['Hora', fmtHora(o.horaEntrega)], ['Pago', o.pago || '—'], ['Canal', o.canal || '—'], o.cupon ? ['Código', o.cupon] : null, ['Registrado', fmtD(o.fecha)], o.notas ? ['Notas', o.notas] : null].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
@@ -1625,15 +1655,17 @@ async function patchOrder(id, patch) {
 /* ---------------- Pedido: formulario ---------------- */
 function blankOrder() { return { id:'', code:newCode(), fecha:todayISO(), canal:'WhatsApp', nombre:'', apellido:'', nacimiento:'', correo:'', provincia:'Panamá', fuente:'', referido:'', tel:'', entrega:'Domicilio', dir:'', sector:'', fechaEntrega:'', horaEntrega:'', pago:'', estado:'Nuevo', pagado:0, items:[], muestras:[], envio:0, descuento:0, cupon:'', notas:'', _man:false }; }
 function orderToDraft(o) {
-  const arr = []; (o.muestras || []).forEach(m => { for (let i = 0; i < num(m.qty); i++) arr.push(m.perfumeId); });
-  return Object.assign(blankOrder(), clone(o), { sector:o.sector === 'Otro' ? SECTOR_OTRO : (o.sector || ''), muestras:arr, _man:true, items:(o.items || []).map(i => Object.assign({}, i)) });
+  const arr = []; (o.muestras || []).slice().sort((a, b) => mlMu(b) - mlMu(a)).forEach(m => { for (let i = 0; i < num(m.qty); i++) arr.push(m.perfumeId); });
+  return Object.assign(blankOrder(), clone(o), { sector:o.sector === 'Otro' ? SECTOR_OTRO : (o.sector || ''), muestras:arr, _man:true, items:juntarPacks(o.items) });
 }
+// Cuántos Decants Sorpresa del pedido son de 5 ml (van de primeros en la lista de muestras).
+const sorp5 = d => sum((d.items || []).filter(i => i.pack && (packPed(i.pack) || {}).regalo === 5), i => Math.max(0, Math.round(num(i.qty))));
 function buildOrder(d) {
-  const items = d.items.filter(i => i.perfumeId && num(i.qty) > 0).map(i => ({ perfumeId:i.perfumeId, ml:num(i.ml), qty:Math.round(num(i.qty)), precio:r2(num(i.precio)) }));
-  const mm = {}; d.muestras.forEach(pid => { if (pid) mm[pid] = (mm[pid] || 0) + 1; });
+  const items = d.items.filter(i => (i.perfumeId || i.pack) && num(i.qty) > 0).flatMap(i => i.pack ? packPartes(i).map(x => ({ perfumeId:x.perfumeId, ml:num(i.ml), qty:Math.round(num(i.qty)), precio:x.precio, pack:i.pack })) : [{ perfumeId:i.perfumeId, ml:num(i.ml), qty:Math.round(num(i.qty)), precio:r2(num(i.precio)) }]);
+  const mm = {}, n5 = sorp5(d); d.muestras.forEach((pid, i) => { if (!pid) return; const k = pid + (i < n5 ? '|5' : ''); if (mm[k]) mm[k].qty++; else mm[k] = Object.assign({ perfumeId:pid, qty:1 }, i < n5 ? { ml:5 } : {}); });
   let desc = r2(num(d.descuento)); const cupon = String(d.cupon || '').trim().toUpperCase(), cpn = cupon ? cuponPorCodigo(cupon) : null;
   if (cpn) desc = cuponMonto(cpn, sum(items, i => i.qty * i.precio));
-  const o = { id:d.id || d.code, code:d.code, fecha:d.fecha, canal:d.canal, nombre:d.nombre.trim(), apellido:String(d.apellido || '').trim(), nacimiento:/^\d{4}-\d{2}-\d{2}$/.test(d.nacimiento || '') ? d.nacimiento : '', correo:String(d.correo || '').trim(), provincia:String(d.provincia || '').trim(), fuente:String(d.fuente || '').trim(), referido:String(d.referido || '').trim(), tel:d.tel.trim(), entrega:d.entrega, dir:d.entrega === 'Domicilio' ? d.dir.trim() : '', sector:d.entrega === 'Domicilio' && d.sector ? (d.sector === SECTOR_OTRO ? 'Otro' : d.sector) : '', zona:d.entrega === 'Domicilio' && zonaDeSector(d.sector) ? zonaDeSector(d.sector).nombre : '', fechaEntrega:d.fechaEntrega, horaEntrega:d.horaEntrega, pago:d.pago, estado:d.estado, pagado:r2(num(d.pagado)), items, muestras:Object.entries(mm).map(([perfumeId, qty]) => ({ perfumeId, qty })), envio:r2(num(d.envio)), descuento:desc, cupon:cpn ? cupon : '', notas:d.notas.trim() };
+  const o = { id:d.id || d.code, code:d.code, fecha:d.fecha, canal:d.canal, nombre:d.nombre.trim(), apellido:String(d.apellido || '').trim(), nacimiento:/^\d{4}-\d{2}-\d{2}$/.test(d.nacimiento || '') ? d.nacimiento : '', correo:String(d.correo || '').trim(), provincia:String(d.provincia || '').trim(), fuente:String(d.fuente || '').trim(), referido:String(d.referido || '').trim(), tel:d.tel.trim(), entrega:d.entrega, dir:d.entrega === 'Domicilio' ? d.dir.trim() : '', sector:d.entrega === 'Domicilio' && d.sector ? (d.sector === SECTOR_OTRO ? 'Otro' : d.sector) : '', zona:d.entrega === 'Domicilio' && zonaDeSector(d.sector) ? zonaDeSector(d.sector).nombre : '', fechaEntrega:d.fechaEntrega, horaEntrega:d.horaEntrega, pago:d.pago, estado:d.estado, pagado:r2(num(d.pagado)), items, muestras:Object.values(mm), envio:r2(num(d.envio)), descuento:desc, cupon:cpn ? cupon : '', notas:d.notas.trim() };
   return Object.assign(o, calcOrder(o));
 }
 function orderFormHTML(d, edit) {
@@ -1652,8 +1684,9 @@ function orderFormHTML(d, edit) {
   <div class="g2"><label class="fld"><span>Entrega</span><select id="of-entrega" data-f="entrega">${opt('Domicilio', 'Domicilio', d.entrega === 'Domicilio')}${opt('Retiro', 'Retiro', d.entrega === 'Retiro')}</select></label><label class="fld"><span>Pago</span><select id="of-pago" data-f="pago">${opt('', 'Por definir', !d.pago)}${pagos.map(c => opt(c, c, c === d.pago)).join('')}</select></label></div>
   <label class="fld" id="of-sectorbox"${d.entrega === 'Domicilio' ? '' : ' hidden'}><span>Sector o destino (el interior pone el precio)</span><select id="of-sector" data-f="sector">${sectorOpts(d)}</select></label>
   <div class="g2"><label class="fld"><span>Fecha de entrega</span><input id="of-fecha" data-f="fechaEntrega" type="date" value="${esc(d.fechaEntrega)}"></label><label class="fld"><span>Hora</span><input id="of-hora" data-f="horaEntrega" type="time" value="${esc(d.horaEntrega)}"></label></div>
+  <h3>Agregar un pack</h3><div class="stack">${[...new Set(PACKS_PED.map(k => k.g))].map(g => { const l = PACKS_PED.filter(k => k.g === g); return `<div><small style="color:var(--muted)">${esc(g)} · 3 decants de ${l[0].ml} ml</small><div class="pkbtns">${l.map(k => `<button class="btn line small" type="button" data-act="addPackPed" data-k="${k.id}" aria-label="Agregar ${esc(packNom(k.id))}, ${money(k.precio)}"${k.ps.every(perfumeById) ? '' : ' disabled'}><span>${esc(k.nombre.replace('Pack ', ''))}</span><b>$${k.precio}</b></button>`).join('')}</div></div>`; }).join('')}</div>
   <h3>Productos</h3><div id="of-lines" class="stack"></div>
-  <button class="btn line small" type="button" data-act="addLine" style="align-self:flex-start">${ic('plus')}Agregar producto</button>
+  <button class="btn line small" type="button" data-act="addLine" style="align-self:flex-start">${ic('plus')}Agregar perfume suelto</button>
   <h3>Promo Elixir Packs</h3><div id="of-mu" class="stack"></div>
   <h3>Totales</h3>
   <div class="g2"><label class="fld"><span>Envío ($)</span><input id="of-envio" data-f="envio" type="number" step="0.01" inputmode="decimal" value="${num(d.envio) || ''}" placeholder="0.00"></label><label class="fld"><span>Descuento ($)</span><input id="of-desc" data-f="descuento" type="number" step="0.01" inputmode="decimal" value="${num(d.descuento) || ''}" placeholder="0.00"></label></div>
@@ -1664,10 +1697,12 @@ function orderFormHTML(d, edit) {
 }
 function renderLines() {
   const d = FORM.d, ps = S.perfumes.filter(p => p.estado !== 'INACTIVO' || d.items.some(i => i.perfumeId === p.id)).sort((a, b) => nombreP(a).localeCompare(nombreP(b)));
-  $('#of-lines').innerHTML = d.items.length ? d.items.map((it, i) => `<div class="oline" data-i="${i}">
+  $('#of-lines').innerHTML = d.items.length ? d.items.map((it, i) => it.pack ? `<div class="oline" data-i="${i}">
+    <div class="full"><b>${esc(packNom(it.pack))}</b><div style="font-size:13px;color:var(--muted)">${it.ps.length} decants de ${it.ml} ml: ${esc(packLista(it))}</div></div>
+    <div class="l3"><label class="fld"><span>Precio del pack ($)</span><input data-f="l-precio" type="number" step="0.01" inputmode="decimal" value="${esc(it.precio)}"></label><label class="fld"><span>Cantidad</span><input data-f="l-qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty)}"></label><button class="btn danger small" type="button" data-act="rmLine" data-i="${i}" aria-label="Quitar pack">${ic('trash')}</button></div></div>` : `<div class="oline" data-i="${i}">
     <div class="full"><select data-f="l-perfume" aria-label="Perfume">${ps.map(p => opt(p.id, nombreP(p), p.id === it.perfumeId)).join('')}</select></div>
     <div class="l3"><select data-f="l-ml" aria-label="Presentación">${[5, 10, 100].map(m => opt(m, m === 100 ? 'Frasco ' + mlFrasco(perfumeById(it.perfumeId)) + ' ml' : PRES_SHORT[m], +m === +it.ml)).join('')}</select><input data-f="l-qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty)}" aria-label="Cantidad"><button class="btn danger small" type="button" data-act="rmLine" data-i="${i}" aria-label="Quitar producto">${ic('trash')}</button></div>
-    <div class="full"><label class="fld"><span>Precio unitario ($)</span><input data-f="l-precio" type="number" step="0.01" inputmode="decimal" value="${esc(it.precio)}"></label></div></div>`).join('') : '<div class="note">Agrega al menos un producto.</div>';
+    <div class="full"><label class="fld"><span>Precio unitario ($)</span><input data-f="l-precio" type="number" step="0.01" inputmode="decimal" value="${esc(it.precio)}"></label></div></div>`).join('') : '<div class="note">Agrega un pack o un perfume suelto.</div>';
 }
 function muestraDefault(cat) {
   const ps = activos().filter(p => !cat || p.tipo === cat).sort((x, y) => (D[x.id] ? D[x.id].costoMl : 0) - (D[y.id] ? D[y.id].costoMl : 0));
@@ -1675,7 +1710,8 @@ function muestraDefault(cat) {
 }
 // Sugiere las muestras según el combo (la más económica); conserva las que ya elegiste.
 function autoMuestras(d) {
-  const pool = (d.muestras || []).slice(), out = [];
+  const pool = (d.muestras || []).slice(), out = [], nPk = sum((d.items || []).filter(i => i.pack), i => Math.max(0, Math.round(num(i.qty))));
+  for (let k = 0; k < nPk; k++) out.push(pool.length ? pool.shift() : muestraDefault(''));   // cada pack trae su Decant Sorpresa
   promoPorPack(d.items).forEach(r => {
     for (let k = 0; k < r.n; k++) {
       const j = pool.findIndex(pid => !r.pack.cat || catDe(pid) === r.pack.cat);
@@ -1692,10 +1728,11 @@ function muestraOpts(pid) {
 function renderMuestras() {
   const d = FORM.d, res = promoPorPack(d.items);
   if (!d._man) d.muestras = autoMuestras(d);
-  const act = res.filter(r => r.c > 0);
-  const resumen = act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de ${num(r.pack.ml) === 5 ? 5 : 10} ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.n && num(r.pack.desc) > 0 ? ` · rebaja ${money(r.pack.desc)} (anótala en Descuento)` : ''}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
-  const slots = d.muestras.map((pid, i) => `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><label class="fld"><span>Muestra ${i + 1} · ${esc(catDe(pid) || 'sin categoría')}</span><select data-f="m-perfume" data-i="${i}">${muestraOpts(pid)}</select></label><button class="btn danger small" type="button" data-act="delMuestra" data-i="${i}" aria-label="Quitar muestra ${i + 1}">${ic('trash')}</button></div>`).join('');
-  $('#of-mu').innerHTML = `<div class="note">${resumen}<div style="font-size:12px;color:var(--muted);margin-top:4px">La muestra de 2 ml es sorpresa: la eliges tú, de cualquier categoría.</div></div>${slots}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addMuestra">${ic('plus')}Agregar muestra</button>${d._man ? '<button class="btn ghost small" type="button" data-act="autoMuestras">Volver a automático</button>' : ''}</div>`;
+  const pks = d.items.filter(i => i.pack && num(i.qty) > 0), n5 = sorp5(d), act = res.filter(r => r.c > 0);
+  const resPk = pks.map(i => `<div style="font-size:13px"><b>${esc(packNom(i.pack))}</b> × ${num(i.qty)}: ${num(i.qty)} ${num(i.qty) === 1 ? 'Decant Sorpresa' : 'Decants Sorpresa'} de ${(packPed(i.pack) || {}).regalo || 2} ml</div>`).join('');
+  const resumen = pks.length && !act.length ? '' : act.length ? act.map(r => `<div style="font-size:13px"><b>${esc(r.pack.nombre)}</b>: ${r.c} ${r.c === 1 ? 'decant' : 'decants'} de ${num(r.pack.ml) === 5 ? 5 : 10} ml · ${r.n} ${r.n === 1 ? 'muestra' : 'muestras'}${r.n && num(r.pack.desc) > 0 ? ` · rebaja ${money(r.pack.desc)} (anótala en Descuento)` : ''}${r.next && r.c > 0 ? ` <span style="color:var(--muted)">(con ${r.faltan} más, ${r.next.muestras})</span>` : ''}</div>`).join('') : `<div style="font-size:13px;color:var(--muted)">${res.length ? 'Con decants de 10 ml de una categoría se activa su pack (desde ' + Math.min(...res.map(r => r.pack.niveles[0].min)) + ').' : 'No hay packs activos. Créalos en Catálogo → Promo.'}</div>`;
+  const slots = d.muestras.map((pid, i) => `<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end"><label class="fld"><span>Muestra ${i + 1} (${i < n5 ? 5 : 2} ml) · ${esc(catDe(pid) || 'sin categoría')}</span><select data-f="m-perfume" data-i="${i}">${muestraOpts(pid)}</select></label><button class="btn danger small" type="button" data-act="delMuestra" data-i="${i}" aria-label="Quitar muestra ${i + 1}">${ic('trash')}</button></div>`).join('');
+  $('#of-mu').innerHTML = `<div class="note">${resPk}${resumen}<div style="font-size:12px;color:var(--muted);margin-top:4px">La muestra es sorpresa: la eliges tú, de cualquier categoría.</div></div>${slots}<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn line small" type="button" data-act="addMuestra">${ic('plus')}Agregar muestra</button>${d._man ? '<button class="btn ghost small" type="button" data-act="autoMuestras">Volver a automático</button>' : ''}</div>`;
 }
 function updateTotals() {
   const d = FORM.d, o = buildOrder(d), cfg = C(), sdo = r2(num(o.total) - num(o.pagado));
@@ -1752,7 +1789,7 @@ async function saveOrder() {
   if (!o.nombre) return showErr('Escribe el nombre del cliente.', 'of-nombre');
   if (!o.items.length) return showErr('Agrega al menos un producto.');
   const sinPrecio = d.items.find(i => num(i.qty) > 0 && num(i.precio) <= 0);
-  if (sinPrecio) return showErr('Falta el precio de ' + nombreP(perfumeById(sinPrecio.perfumeId)) + '. Ponlo aquí o define el precio en Catálogo.');
+  if (sinPrecio) return showErr('Falta el precio de ' + (sinPrecio.pack ? packNom(sinPrecio.pack) : nombreP(perfumeById(sinPrecio.perfumeId))) + '. Ponlo aquí o define el precio en Catálogo.');
   const viejo = FORM.edit ? S.pedidos.find(x => x.id === d.id) : null;
   if (viejo) {   // editar: si ella cambia el código, el pedido se guarda con el nuevo y se quita el anterior
     o.code = String(o.code || '').trim().toUpperCase().replace(/[^A-Z0-9._-]/g, '') || viejo.code || viejo.id;
@@ -2973,7 +3010,7 @@ function vendidoMl(pid, dias) {
   S.pedidos.forEach(o => {
     if (o.estado === 'Cancelado' || (o.fecha || '') < d0) return;
     (o.items || []).forEach(i => { if (i.perfumeId === pid) ml += mlReal(p, i.ml) * num(i.qty); });
-    (o.muestras || []).forEach(m => { if (m.perfumeId === pid) ml += 2 * num(m.qty); });
+    (o.muestras || []).forEach(m => { if (m.perfumeId === pid) ml += mlMu(m) * num(m.qty); });
   });
   return ml;
 }
@@ -3661,7 +3698,7 @@ function cbCard(r, titulo) {
 }
 function regalosMes() {
   const ini = todayISO().slice(0, 7) + '-01', os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= ini);
-  let n = 0, costo = 0; os.forEach(o => (o.muestras || []).forEach(m => { n += num(m.qty); const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, 2); }));
+  let n = 0, costo = 0; os.forEach(o => (o.muestras || []).forEach(m => { n += num(m.qty); const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, mlMu(m)); }));
   return { n, costo, venta:sum(os, o => o.ventaNeta), pedidos:os.length };
 }
 function cbProbarHTML(b) { const r = cbCalc(b, Math.max(0, num(S.cb.n)), Math.max(0, num(S.cb.m))); return r.n > 0 ? cbCard(r, r.n + (r.n === 1 ? ' decant' : ' decants') + ' + ' + r.m + (r.m === 1 ? ' Sorpresa' : ' Sorpresas')) : '<div class="note">Escribe cuántos decants lleva el combo.</div>'; }
@@ -3825,8 +3862,8 @@ function extInput(el, ev) {
    E) RECIBO DEL PEDIDO
    ====================================================================== */
 function reciboDatos(o) {
-  const items = (o.items || []).map(i => ({ n:nombreP(perfumeById(i.perfumeId)), p:presName(i.perfumeId, i.ml), q:num(i.qty), imp:num(i.qty) * num(i.precio) }));
-  const mu = muestrasPorPack(o.muestras), saldo = r2(num(o.total) - num(o.pagado)), dom = o.entrega === 'Domicilio';
+  const items = juntarPacks(o.items).map(i => i.pack ? { n:packNom(i.pack) + ': ' + packLista(i), p:i.ps.length + ' decants de ' + i.ml + ' ml', q:num(i.qty), imp:num(i.qty) * i.precio } : ({ n:nombreP(perfumeById(i.perfumeId)), p:presName(i.perfumeId, i.ml), q:num(i.qty), imp:num(i.qty) * num(i.precio) }));
+  const mu = muestrasPorPack(o.muestras, o.items), saldo = r2(num(o.total) - num(o.pagado)), dom = o.entrega === 'Domicilio';
   const entrega = (dom ? 'A domicilio' + (o.dir ? ' · ' + o.dir : '') : 'Retiro') + (o.fechaEntrega ? ' · ' + fechaLarga(o.fechaEntrega) + (o.horaEntrega ? ' a las ' + fmtHora(o.horaEntrega) : '') : '');
   const tot = [['Subtotal', money(num(o.subtotal))]];
   if (num(o.descuento)) tot.push(['Descuento' + (o.cupon ? ' (' + o.cupon + ')' : ''), '-' + money(num(o.descuento))]);
@@ -3837,7 +3874,7 @@ function reciboDatos(o) {
 function reciboTexto(o) {
   const r = reciboDatos(o), L = ['ELIXIR · Decants & Parfums', 'RECIBO DE PEDIDO ' + r.code, 'Fecha: ' + r.fecha, 'Cliente: ' + r.cliente, ''];
   r.items.forEach(i => L.push('• ' + i.n + ' · ' + i.p + ' × ' + i.q + ' · ' + money(i.imp)));
-  r.mu.forEach(x => L.push('• ' + x.nombre + ': ' + x.n + (x.n === 1 ? ' Decant Sorpresa' : ' Decants Sorpresa') + ' de 2 ml · Gratis'));
+  r.mu.forEach(x => L.push('• ' + x.nombre + ': ' + x.n + (x.n === 1 ? ' Decant Sorpresa' : ' Decants Sorpresa') + ' de ' + x.ml + ' ml · Gratis'));
   L.push(''); r.tot.forEach(t => L.push(t[0] + ': ' + t[1])); L.push('TOTAL: ' + r.total);
   if (r.pagado) L.push('Pagado: ' + r.pagado);
   L.push(r.saldo > 0.004 ? 'Saldo por pagar: ' + money(r.saldo) : 'Pedido pagado por completo');
@@ -3869,7 +3906,7 @@ function reciboCanvas(o) {
     g.font = '600 20px ' + SANS; g.fillStyle = txt; const ls = wrap(i.n, W - 2 * P - 150); ls.forEach((t, k) => { g.fillText(t, P, y + k * 26); });
     g.font = '400 17px ' + SANS; g.fillStyle = mut; g.fillText(i.p + ' × ' + i.q, P, y + ls.length * 26); g.font = '600 20px ' + SANS; g.fillStyle = txt; g.textAlign = 'right'; g.fillText(money(i.imp), W - P, y); g.textAlign = 'left'; y += ls.length * 26 + 34;
   });
-  r.mu.forEach(x => { g.font = '600 19px ' + SANS; g.fillStyle = txt; wrap(x.nombre, W - 2 * P - 120).forEach((t, k) => g.fillText(t, P, y + k * 26)); const n = wrap(x.nombre, W - 2 * P - 120).length; g.font = '400 17px ' + SANS; g.fillStyle = mut; g.fillText(x.n + (x.n === 1 ? ' Decant Sorpresa' : ' Decants Sorpresa') + ' de 2 ml', P, y + n * 26); g.fillStyle = gold; g.font = '600 20px ' + SANS; g.textAlign = 'right'; g.fillText('Gratis', W - P, y); g.textAlign = 'left'; y += n * 26 + 34; });
+  r.mu.forEach(x => { g.font = '600 19px ' + SANS; g.fillStyle = txt; wrap(x.nombre, W - 2 * P - 120).forEach((t, k) => g.fillText(t, P, y + k * 26)); const n = wrap(x.nombre, W - 2 * P - 120).length; g.font = '400 17px ' + SANS; g.fillStyle = mut; g.fillText(x.n + (x.n === 1 ? ' Decant Sorpresa' : ' Decants Sorpresa') + ' de ' + x.ml + ' ml', P, y + n * 26); g.fillStyle = gold; g.font = '600 20px ' + SANS; g.textAlign = 'right'; g.fillText('Gratis', W - P, y); g.textAlign = 'left'; y += n * 26 + 34; });
   hr(); r.tot.forEach(t => kv(t[0], t[1])); y += 6; kv('TOTAL', r.total, true);
   if (r.pagado) kv('Pagado', r.pagado); kv(r.saldo > 0.004 ? 'Saldo por pagar' : 'Estado', r.saldo > 0.004 ? money(r.saldo) : 'Pagado', false, r.saldo > 0.004 ? '#e9a36b' : '#7cc89a'); y += 6; hr();
   g.font = '400 17px ' + SANS; g.fillStyle = mut; g.fillText('ENTREGA', P, y); y += 26; g.fillStyle = txt; g.font = '400 19px ' + SANS; wrap(r.entrega, W - 2 * P).forEach(t => { g.fillText(t, P, y); y += 27; }); y += 6;
@@ -4166,8 +4203,8 @@ function msgRender(texto, vars) {
 }
 function msgVars(o) {
   const cfg = C(), p = (o.nombre || '').split(' ')[0] || '';
-  const lineas = (o.items || []).map(i => { const pf = perfumeById(i.perfumeId); return `- ${nombreP(pf)} · ${presName(i.perfumeId, i.ml)} x${i.qty}`; });
-  const mu = muestrasPorPack(o.muestras);
+  const lineas = juntarPacks(o.items).map(i => { if (i.pack) return `- ${packNom(i.pack)} · ${i.ps.length} decants de ${i.ml} ml x${i.qty}: ${packLista(i)}`; const pf = perfumeById(i.perfumeId); return `- ${nombreP(pf)} · ${presName(i.perfumeId, i.ml)} x${i.qty}`; });
+  const mu = muestrasPorPack(o.muestras, o.items);
   const dom = o.entrega === 'Domicilio';
   const entrega = o.fechaEntrega ? `${diaDe(o.fechaEntrega)} ${fmtD(o.fechaEntrega)}${o.horaEntrega ? ' a las ' + fmtHora(o.horaEntrega) : ''}` : '';
   const total = dom && !num(o.envio) ? `${money(num(o.total))} más el envío (te lo confirmo por este chat)` : money(num(o.total));
@@ -4179,7 +4216,7 @@ function msgVars(o) {
   const code = o.code || o.id;
   return {
     nombre:p, codigo:code, aclaraciones:extra, producto:prod, coordinar:coord, productos:lineas.join('\n'),
-    muestras:mu.map(x => `\n${x.nombre}: ${x.n} ${x.n === 1 ? 'Decant Sorpresa' : 'Decants Sorpresa'} de 2 ml`).join(''), total, pagos:cfg.pagos.join(', '),
+    muestras:mu.map(x => `\n${x.nombre}: ${x.n} ${x.n === 1 ? 'Decant Sorpresa' : 'Decants Sorpresa'} de ${x.ml} ml`).join(''), total, pagos:cfg.pagos.join(', '),
     pregunta_entrega: entrega ? `Entrega: ${entrega}. ¿Te funciona?` : '¿Qué día y a qué hora prefieres la entrega?',
     pagado: money(num(o.pagado) || num(o.total)),
     nota_entrega: entrega ? ` Te lo entregamos el ${entrega}.` : ' Te aviso cuando salga tu entrega.'
@@ -5203,6 +5240,13 @@ const ACT = {
     const ml = num(p.precios && p.precios[10]) ? 10 : (num(p.precios && p.precios[5]) ? 5 : (num(p.precios && p.precios[100]) ? 100 : 10));
     FORM.d.items.push({ perfumeId:p.id, ml, qty:1, precio:num(p.precios && p.precios[ml]) });
     renderLines(); renderMuestras(); updateTotals();
+  },
+  addPackPed: el => {
+    const k = packPed(el.dataset.k), d = FORM.d; if (!k) return;
+    const l = d.items.find(i => i.pack === k.id);
+    if (l) l.qty = Math.max(0, Math.round(num(l.qty))) + 1; else d.items.push({ pack:k.id, ml:k.ml, qty:1, precio:k.precio, ps:k.ps.slice() });
+    if (d._man) d.muestras[k.regalo === 5 ? 'unshift' : 'push'](muestraDefault(''));   // con muestras elegidas a mano se conserva lo elegido y se suma la del pack
+    renderLines(); renderMuestras(); updateTotals(); toast(packNom(k.id) + ' agregado');
   },
   rmLine: el => { FORM.d.items.splice(+el.dataset.i, 1); renderLines(); renderMuestras(); updateTotals(); },
   saveOrder, pasteFill, cliElegir,
