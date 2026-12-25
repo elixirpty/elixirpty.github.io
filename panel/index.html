@@ -191,6 +191,11 @@ button.row:hover{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 /* Pedido: líneas */
 .oline{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
 .oline .full{grid-column:1/-1}
+.ptabs{display:grid;grid-template-columns:repeat(5,1fr);margin-top:14px;border-bottom:1px solid var(--line)}
+.ptabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:9px 2px;display:grid;gap:1px;justify-items:center;color:var(--muted);min-width:0}
+.ptabs button b{font-size:clamp(12px,3.4vw,14.5px);font-weight:600}
+.ptabs button small{font:500 11px var(--mono)}
+.ptabs button[aria-pressed="true"]{color:var(--accent);border-bottom-color:var(--accent)}
 .pkbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .pkbtns .btn{flex-direction:column;gap:0;padding:8px 4px;line-height:1.3}
 .oline .l3{display:grid;grid-template-columns:1fr 84px auto;gap:8px;align-items:end;grid-column:1/-1}
@@ -1288,7 +1293,7 @@ function pedidosFiltrados() {
   let l = S.pedidos.filter(o => enEstado(o, S.fPed) && enFecha(o) && enTipo(o));
   if (q) l = l.filter(o => norm([nomC(o), o.code, o.tel, resumenItems(o)].join(' ')).includes(q));
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';   // lo pendiente se despacha por orden de llegada: primero el que llegó antes
-  return l.sort((a, b) => (asc ? (a.fecha || '').localeCompare(b.fecha || '') : (b.fecha || '').localeCompare(a.fecha || '')) || cmpLlegada(a, b));   // los días, del más viejo (pendientes) o del más nuevo (resto); dentro de cada día, N.º 1, 2, 3…
+  return l.sort((a, b) => (asc ? (a.fecha || '').localeCompare(b.fecha || '') : (b.fecha || '').localeCompare(a.fecha || '')) || (asc ? cmpLlegada(a, b) : cmpLlegada(b, a)));   // por fecha y hora, sin importar el código: lo pendiente, del más viejo al más nuevo; el resto, del más nuevo al más viejo
 }
 function fechaTitulo(f) {
   const hoy = todayISO();
@@ -1305,12 +1310,12 @@ function pedList() {
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';
   const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
   return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
-    '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + (asc ? '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">Por orden de llegada: cada día empieza en N.º 1, el primer pedido que llegó y el primero que hay que despachar.</div>' : '') +
-    (asc || (S.tPed && S.tPed !== 'todos') ? diasHTML(l) : TIPO_FILTRO.map(([k, n]) => { const os = l.filter(o => tipoPedido(o) === k), v = os.filter(o => o.estado !== 'Cancelado'); return os.length ? '<h2 class="sec">' + n + ' · ' + nPed(os.length) + ' · ' + money(sum(v, o => num(o.total))) + '</h2>' + diasHTML(os) : ''; }).join(''));
+    '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">' + (asc ? 'Por fecha de llegada: primero el pedido más antiguo, que es el primero que hay que despachar.' : 'Por fecha: primero los pedidos más nuevos.') + '</div>' +
+    diasHTML(l);
 }
 function pedFiltrosHTML() {
-  const enF = S.pedidos.filter(o => enFecha(o) && enTipo(o)), enE = S.pedidos.filter(o => enFecha(o) && enEstado(o, S.fPed)), tp = S.tPed || 'todos';
-  return '<div class="seg" style="margin-top:14px;flex-wrap:wrap;overflow:visible" role="group" aria-label="Filtrar por tipo de pedido">' + [['todos', 'Todos los tipos']].concat(TIPO_FILTRO).map(([k, l]) => '<button type="button" data-act="tPed" data-k="' + k + '" aria-pressed="' + (tp === k) + '">' + l + ' <span class="mono" style="opacity:.75">' + (k === 'todos' ? enE.length : enE.filter(o => tipoPedido(o) === k).length) + '</span></button>').join('') + '</div>' +
+  const enF = S.pedidos.filter(o => enFecha(o) && enTipo(o)), enD = S.pedidos.filter(enFecha), tp = S.tPed || 'todos';
+  return '<div class="ptabs" role="group" aria-label="Tipo de pedido">' + [['todos', 'Todos']].concat(TIPO_FILTRO).map(([k, l]) => '<button type="button" data-act="tPed" data-k="' + k + '" aria-pressed="' + (tp === k) + '"><b>' + l + '</b><small>' + (k === 'todos' ? '' : k + ' · ') + (k === 'todos' ? enD.length : enD.filter(o => tipoPedido(o) === k).length) + '</small></button>').join('') + '</div>' +
     '<div class="seg" style="margin-top:8px;flex-wrap:wrap;overflow:visible" role="group" aria-label="Filtrar pedidos">' + FILTROS_PED.map(([k, l]) => { const n = enF.filter(o => enEstado(o, k)).length; return '<button type="button" data-act="fPed" data-k="' + k + '" aria-pressed="' + (S.fPed === k) + '">' + l + ' <span class="mono" style="opacity:.75">' + n + '</span></button>'; }).join('') + '</div>' +
     '<div class="seg" style="margin-top:8px" role="group" aria-label="Filtrar por fecha">' + FECHAS_PED.map(([k, l]) => '<button type="button" data-act="dPed" data-k="' + k + '" aria-pressed="' + ((S.dPed || 'todas') === k) + '">' + l + '</button>').join('') + '</div>';
 }
@@ -5202,7 +5207,8 @@ const ACT = {
   tab: el => goTab(el.dataset.k),
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
   closeSheet,
-  fPed: el => { S.fPed = el.dataset.k; render(); }, tPed: el => { S.tPed = el.dataset.k; render(); },
+  fPed: el => { S.fPed = el.dataset.k; render(); }, tPed: el => { S.tPed = el.dataset.k; if (S.fPed !== 'todos' && !S.pedidos.some(o => enTipo(o) && enFecha(o) && enEstado(o, S.fPed)) && S.pedidos.some(o => enTipo(o) && enFecha(o))) S.fPed = 'todos'; render(); },   // si en ese estado no hay pedidos del tipo (las regalías ya nacen entregadas), se muestran todos
+ 
   dPed: el => { S.dPed = el.dataset.k; render(); },
   periodo: el => { S.periodo = el.dataset.k; render(); },
 
