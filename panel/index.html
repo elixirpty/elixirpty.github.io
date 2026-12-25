@@ -1891,6 +1891,35 @@ function openCompra(id, perfumeId) {
     `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveCompra">Guardar compra</button>`);
   compraPreview();
 }
+/* Cada pedido guarda su costo y su ganancia. Al registrar compras el costo real cambia, así que se ponen al día (nunca el precio, lo pagado ni lo vendido). */
+async function recalcPedidos(ids) {
+  D = derive(); let n = 0;
+  for (const o of S.pedidos.slice()) {
+    if (o.estado === 'Cancelado' || esRegalia(o)) continue;
+    if (ids && !(o.items || []).concat(o.muestras || []).some(i => ids.includes(i.perfumeId))) continue;
+    const costo = calcOrder(o).costo, ganancia = r2(num(o.ventaNeta) - costo);
+    if (Math.abs(costo - num(o.costo)) < 0.005 && Math.abs(ganancia - num(o.ganancia)) < 0.005) continue;
+    if (await saveDoc('pedidos', Object.assign({}, o, { costo, ganancia }))) n++;
+  }
+  return n;
+}
+/* Compras que Yoshel dicta por el chat: Claude llama elxCompras([{ id:'PF-001', costo:99, frascos:1, ml:100, fecha:'2026-12-24', proveedor:'', nota:'' }]). El costo es por frasco. */
+window.elxCompras = async lista => {
+  const hechas = [], errores = [];
+  for (const x of lista) {
+    const p = perfumeById(x.id), fr = Math.round(num(x.frascos) || 1), cu = r2(num(x.costo)), ml = num(x.ml) || mlFrasco(p), fecha = isISO(x.fecha) ? x.fecha : todayISO();
+    if (!p || p === REG || !(cu > 0) || fr < 1) { errores.push(x.id); continue; }
+    if (x.clave && S.compras.some(c => c.id === 'CMP-' + x.clave)) { errores.push(x.id + ' ya estaba'); continue; }
+    if (!(await saveDoc('compras', { id:x.clave ? 'CMP-' + x.clave : uid('CMP'), fecha, perfumeId:p.id, frascos:fr, mlFrasco:ml, costoUnit:cu, transporte:0, otros:0, proveedor:String(x.proveedor || ''), factura:'', notas:String(x.nota || '') }))) { errores.push(x.id); continue; }
+    hechas.push(p.id);
+    const patch = {};
+    if (!S.compras.some(c => c.perfumeId === p.id && String(c.fecha) > fecha)) { const ref = r2(cu / ml * mlFrasco(p)); if (Math.abs(ref - num(p.costoRef)) >= 0.01) patch.costoRef = ref; }
+    if (p.agotado === true) patch.agotado = false;
+    if (Object.keys(patch).length) await saveDoc('perfumes', Object.assign({}, p, patch));
+  }
+  const pedidos = hechas.length ? await recalcPedidos(hechas) : 0;
+  return { hechas, errores, pedidos };
+};
 async function saveCompra() {
   const pid = val('cp-perfume'), fr = num(val('cp-frascos')), ml = num(val('cp-ml')), cu = num(val('cp-costo'));
   if (!pid) return showErr('Elige el perfume. Si no está en la lista, créalo en Catálogo.', 'cp-perfume');
@@ -1915,6 +1944,7 @@ async function saveCompra() {
     }
     if (p && p.agotado === true && !FORM.id) { patch.agotado = false; nota += ' Ya no figura como agotado.'; }   // llegó mercancía: se quita la marca manual
     if (p && Object.keys(patch).length) await saveDoc('perfumes', Object.assign({}, p, patch));
+    await recalcPedidos([pid]);
     closeSheet(); toast('Compra guardada. Stock actualizado.' + nota + avisoEspera(pid));
   }
 }
@@ -2163,6 +2193,7 @@ async function saveIngreso() {
   const cambio = !ex || keys.some(k => JSON.stringify(obj[k]) !== JSON.stringify(ex[k]));
   if (!(await saveDoc('perfumes', obj))) return;
   if (!(await saveDoc('compras', { id:uid('CMP'), fecha:val('ig-fecha'), perfumeId:id, frascos:fr, mlFrasco:ml, costoUnit:r2(cu), transporte:tr, otros:0, proveedor:t('ig-prov'), factura:'', notas:'' }))) return;
+  await recalcPedidos([id]);
   // Botón «En la Promo Elixir Pack»: agrega o quita el perfume de los packs con lista de perfumes
   const igP = $('#ig-promo'); let cambioPromo = false;
   if (igP && igP.checked !== enPromo(id)) {
