@@ -3502,9 +3502,10 @@ function inversionDatos() {
   // la compra de un insumo también se puede anotar como gasto: esa no se cuenta dos veces
   const gastos = S.gastos.filter(g => { const k = g.categoria === 'Insumos' ? libres.findIndex(e => e.f === g.fecha && Math.abs(e.c - num(g.monto)) < 0.005 && String(g.descripcion || '').indexOf(e.n + ' (') === 0) : -1; if (k >= 0) { libres.splice(k, 1); return false; } return true; });
   const gast = sum(gastos, g => g.monto);
+  // «regalado» en el perfume = se lo regalaron: costó $0 y no le falta compra
   // perfumes vendidos que no tienen compra registrada: se estiman los frascos que hicieron falta, con el costo anotado en Catálogo
   const ml = {}; os.forEach(o => Object.entries(consumo((o.items || []).filter(i => i.perfumeId !== 'REG'), o.muestras)).forEach(([id, v]) => { ml[id] = (ml[id] || 0) + v; }));
-  const falta = Object.keys(ml).filter(id => !con[id] && perfumeById(id)).map(id => { const p = perfumeById(id), n = Math.max(1, Math.ceil(ml[id] / (mlFrasco(p) || 100) - 1e-9)), c = num(p.costoRef); return { p, n, c, t:r2(n * c) }; }).sort((a, b) => a.c - b.c || b.t - a.t);
+  const falta = Object.keys(ml).filter(id => !con[id] && perfumeById(id) && perfumeById(id).regalado !== true).map(id => { const p = perfumeById(id), n = Math.max(1, Math.ceil(ml[id] / (mlFrasco(p) || 100) - 1e-9)), c = num(p.costoRef); return { p, n, c, t:r2(n * c) }; }).sort((a, b) => a.c - b.c || b.t - a.t);
   const est = sum(falta, x => x.t), sinCosto = falta.filter(x => x.c <= 0);
   const vend = sum(os, o => num(o.ventaNeta)), costo = sum(os, o => calcOrder(o).costo), bruta = vend - costo, util = bruta - gast;
   const cob = sum(os, o => num(o.total) > 0 ? num(o.ventaNeta) * Math.min(1, num(o.pagado) / num(o.total)) : 0);
