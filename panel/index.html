@@ -1130,7 +1130,7 @@ function subscribe() {
 function reintentarDatos() { S.fail = ''; S.slow = false; S.loaded = {}; if (DB && DB.refreshAuth) DB.refreshAuth(); subscribe(); render(); }
 /* ================= Pantallas ================= */
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
-const MAS = ['mas', 'clientes', 'reportes', 'proveedores', 'insumos', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
+const MAS = ['mas', 'clientes', 'reportes', 'proveedores', 'insumos', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'inversion', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
 const VIEWS = {};
 
 function toast(msg) {
@@ -1256,7 +1256,7 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + metaCardHTML() +
+    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + inversionCard() + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
@@ -1560,6 +1560,7 @@ VIEWS.mas = function () {
       t('coin', 'Capital y rotación', 'Dinero en inventario y qué se mueve', 'goTab', 'capital'),
       t('clientes', 'Clientes', nc ? pl(nc, ' cliente', ' clientes') + ' y cumpleaños' : 'Tus clientes y cumpleaños', 'goTab', 'clientes')]) +
     '<h2 class="sec">Resumen</h2>' + grid([
+      t('coin', 'Inversión y rentabilidad', 'Cuánto has invertido y cuánto has ganado', 'goTab', 'inversion'),
       t('reportes', 'Reportes', 'Ventas, ganancias y gastos', 'goTab', 'reportes'),
       t('trend', 'Cierre y meta', mm && (num(mm.ventas) > 0 || num(mm.ganancia) > 0) ? 'Resumen semanal y avance de tu meta' : 'Resumen semanal y meta del mes', 'goTab', 'cierre')]) +
     '<h2 class="sec">Sistema</h2>' + grid([
@@ -3460,6 +3461,47 @@ Object.assign(ACT_NEG, {
 /* ======================================================================
    C) CAPITAL EN INVENTARIO Y ROTACIÓN
    ====================================================================== */
+/* Inversión y rentabilidad: todo lo comprado (perfumes, insumos y gastos) contra lo que dejan las ventas, desde el inicio del negocio. */
+function inversionDatos() {
+  const os = S.pedidos.filter(o => o.estado !== 'Cancelado'), con = {};
+  S.compras.forEach(c => { con[c.perfumeId] = 1; });
+  const perf = sum(S.compras, c => num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros));
+  const ent = S.insumos.flatMap(i => (i.entradas || []).filter(e => num(e.n) > 0 && num(e.c) > 0).map(e => ({ n:i.nombre, f:e.f, c:num(e.c), u:num(e.n) })));
+  const insu = sum(ent, e => e.c), libres = ent.slice();
+  // la compra de un insumo también se puede anotar como gasto: esa no se cuenta dos veces
+  const gastos = S.gastos.filter(g => { const k = g.categoria === 'Insumos' ? libres.findIndex(e => e.f === g.fecha && Math.abs(e.c - num(g.monto)) < 0.005 && String(g.descripcion || '').indexOf(e.n + ' (') === 0) : -1; if (k >= 0) { libres.splice(k, 1); return false; } return true; });
+  const gast = sum(gastos, g => g.monto);
+  // perfumes vendidos que no tienen compra registrada: se estiman los frascos que hicieron falta, con el costo anotado en Catálogo
+  const ml = {}; os.forEach(o => Object.entries(consumo((o.items || []).filter(i => i.perfumeId !== 'REG'), o.muestras)).forEach(([id, v]) => { ml[id] = (ml[id] || 0) + v; }));
+  const falta = Object.keys(ml).filter(id => !con[id] && perfumeById(id)).map(id => { const p = perfumeById(id), n = Math.max(1, Math.ceil(ml[id] / (mlFrasco(p) || 100) - 1e-9)), c = num(p.costoRef); return { p, n, c, t:r2(n * c) }; }).sort((a, b) => a.c - b.c || b.t - a.t);
+  const est = sum(falta, x => x.t), sinCosto = falta.filter(x => x.c <= 0);
+  const vend = sum(os, o => num(o.ventaNeta)), costo = sum(os, o => calcOrder(o).costo), bruta = vend - costo, util = bruta - gast;
+  const cob = sum(os, o => num(o.total) > 0 ? num(o.ventaNeta) * Math.min(1, num(o.pagado) / num(o.total)) : 0);
+  const inv = perf + est + insu + gast;
+  return { os, perf, insu, gast, est, falta, sinCosto, vend, costo, bruta, util, cob, inv, rec:inv > 0 ? cob / inv : 0, ren:costo + gast > 0 ? util / (costo + gast) : 0, stock:sum(S.perfumes, p => D[p.id] && D[p.id].ent > 0 ? D[p.id].valor : 0), prov:falta.length > 0 };
+}
+function inversionTexto(d) {
+  if (!d.os.length) return 'Aún no hay ventas para comparar con tu inversión.';
+  if (d.util < 0) return 'Por ahora tus ventas no cubren sus costos y gastos: van ' + money(-d.util) + ' en pérdida.';
+  const g = 'Lo que vendes deja ganancia: ' + money(d.util) + ', o ' + money(d.ren) + ' por cada $1.00 que te costó. ';
+  return g + (d.cob >= d.inv ? 'Ya recuperaste lo invertido y te quedan ' + money(d.cob - d.inv) + ' a favor.' : 'Todavía no recuperas todo lo invertido: faltan ' + money(d.inv - d.cob) + ' por cobrar o vender.');
+}
+const invMedidor = d => '<div class="rowhead"><span>Inversión recuperada</span><b class="mono">' + Math.round(d.rec * 100) + ' %</b></div><div class="meter' + (d.rec >= 1 ? '' : ' low') + '"><i style="width:' + Math.min(100, d.rec * 100) + '%"></i></div>';
+function inversionCard() {
+  const d = inversionDatos(), ap = d.prov ? '≈ ' : '', c = (l, v, col) => '<div><small style="color:var(--muted);display:block">' + l + '</small><b style="font-size:18px;' + (col ? 'color:' + col : '') + '">' + v + '</b></div>';
+  return '<h2 class="sec">Inversión y rentabilidad</h2><button class="card stack" type="button" data-act="goTab" data-k="inversion" style="width:100%;text-align:left"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">' + c('Invertido', ap + money(d.inv)) + c('Vendido', money(d.vend)) + c('Utilidad', ap + money(d.util), d.util < 0 ? 'var(--bad)' : 'var(--ok)') + '</div>' + invMedidor(d) + '<small style="color:var(--muted)">Desde que empezaste' + (d.prov ? ' · estimado: faltan compras por registrar' : '') + '. Toca para ver el detalle.</small></button>';
+}
+VIEWS.inversion = function () {
+  const d = inversionDatos(), ap = d.prov ? '≈ ' : '', kp = (l, v, sub, col) => '<div class="kpi"><small>' + l + '</small><b' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</b><i>' + sub + '</i></div>';
+  const fl = (l, v, big) => '<div' + (big ? ' class="big"' : '') + '><span>' + l + '</span><b style="white-space:nowrap">' + v + '</b></div>', col = d.util < 0 ? 'var(--bad)' : 'var(--ok)';
+  return '<div class="pagehead"><div><h1>Inversión y rentabilidad</h1><p>Todo lo que has puesto en el negocio y lo que ha dejado, desde que empezaste</p></div></div>' +
+    '<div class="kpis">' + kp('Total invertido', ap + money(d.inv), 'perfumes, insumos y gastos') + kp('Total vendido', money(d.vend), d.os.length + (d.os.length === 1 ? ' pedido' : ' pedidos')) + kp('Utilidad', ap + money(d.util), 'ventas menos costos y gastos', col) + kp('Rentabilidad', ap + Math.round(d.ren * 100) + ' %', 'ganancia sobre lo que costó lo vendido', col) + '</div>' +
+    '<div class="card stack" style="margin-top:12px"><b>¿Ha sido rentable?</b><span>' + esc(inversionTexto(d)) + '</span>' + invMedidor(d) + '<small style="color:var(--muted)">Lo que ya cobraste de tus ventas contra todo lo invertido.' + (d.vend - d.cob > 0.004 ? ' Te deben ' + money(d.vend - d.cob) + '.' : '') + '</small></div>' +
+    (d.prov ? '<div class="note bad" style="margin-top:12px"><b>Resultado provisional.</b> Hay ' + d.falta.length + (d.falta.length === 1 ? ' perfume vendido o regalado' : ' perfumes vendidos o regalados') + ' sin su compra registrada.' + (d.est > 0 ? ' Mientras tanto estimo ' + money(d.est) + ' con el costo que tienen en Catálogo.' : '') + (d.sinCosto.length ? ' ' + d.sinCosto.length + (d.sinCosto.length === 1 ? ' no tiene costo' : ' no tienen costo') + ', así que la utilidad sale más alta de lo real.' : '') + ' Tampoco están aquí los perfumes que compraste y no has vendido, si no los registras.</div>' : '') +
+    '<h2 class="sec">En qué has invertido</h2><div class="card stack"><div class="totbox">' + fl('Compras de perfumes registradas', money(d.perf)) + (d.est > 0 ? fl('Perfumes sin compra registrada (estimado)', '≈ ' + money(d.est)) : '') + fl('Insumos (frascos, cajas, stickers…)', money(d.insu)) + fl('Gastos (publicidad, envíos…)', money(d.gast)) + fl('Total invertido', ap + money(d.inv), true) + '</div>' + (d.stock > 0 ? '<small style="color:var(--muted)">De eso, ' + money(d.stock) + ' siguen en perfumes sin vender.</small>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="newCompra">' + ic('plus') + 'Compra de perfume</button><button class="btn ghost small" type="button" data-act="goTab" data-k="insumos">Insumos</button><button class="btn ghost small" type="button" data-act="newGasto">' + ic('plus') + 'Gasto</button></div></div>' +
+    '<h2 class="sec">Qué han dejado tus ventas</h2><div class="card"><div class="totbox">' + fl('Vendido (sin envíos)', money(d.vend)) + fl('Costo de lo vendido', ap + '-' + money(d.costo)) + fl('Ganancia de las ventas', ap + money(d.bruta)) + fl('Gastos', '-' + money(d.gast)) + fl('Utilidad', ap + money(d.util), true) + '</div></div>' +
+    (d.falta.length ? '<h2 class="sec">Compras por registrar</h2><div class="card flat">' + d.falta.map(x => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + (x.c > 0 ? 'Estimado: ' + x.n + (x.n === 1 ? ' frasco' : ' frascos') + ' × ' + money(x.c) : '<span style="color:var(--bad)">Sin costo anotado</span>') + '</div></span><button class="btn line small" type="button" data-act="newCompra" data-id="' + esc(x.p.id) + '">Registrar</button></div>').join('') + '</div><small style="color:var(--muted);display:block;margin-top:6px">Pon la cantidad real de frascos que compraste, también los que ya vendiste, para que el inventario cuadre.</small>' : '');
+};
 function rotacion(p) {
   const s = D[p.id], v30 = vendidoMl(p.id, 30), v60 = vendidoMl(p.id, 60), vel = v30 / 30;
   const fechas = S.compras.filter(c => c.perfumeId === p.id && c.fecha).map(c => c.fecha).sort(), edad = fechas.length ? hoyD(fechas[0]) : 0;
