@@ -702,7 +702,9 @@ const cmpLlegada = (a, b) => recibidoMs(a) - recibidoMs(b) || String(a.code || a
 const numDia = o => S.pedidos.filter(x => (x.fecha || '') === (o.fecha || '') && cmpLlegada(x, o) < 0).length + 1;
 const totDia = o => S.pedidos.filter(x => (x.fecha || '') === (o.fecha || '')).length;
 const fmtStamp = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; try { return new Intl.DateTimeFormat('es', { timeZone:'America/Panama', day:'numeric', month:'short', hour:'numeric', minute:'2-digit' }).format(d); } catch (e) { return d.toISOString().slice(0, 16); } };
-const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+const _nm = new Map();
+const norm = s => { const k = String(s || ''); let v = _nm.get(k); if (v === undefined) { v = norm0(k); if (_nm.size > 20000) _nm.clear(); _nm.set(k, v); } return v; };
+const norm0 = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
 const PRES = { 5:'Decant 5 ml', 10:'Decant 10 ml', 100:'Frasco completo 100 ml' };
 const COSTO_KEY = { 2:'m2', 5:'d5', 10:'d10', 100:'frasco' };
 const ESTADOS = ['Nuevo', 'Confirmado', 'Entregado', 'Cancelado'];
@@ -778,16 +780,27 @@ const C = () => {
 /* Venta de regalía: dinero recibido por un perfume regalado, sin indicar cuál. No toca inventario ni insumos y su costo es $0; qué era va en las observaciones. */
 const REG = { id:'REG', marca:'', modelo:'Regalía (ver observaciones)', tipo:'', genero:'', ml:0, estado:'INACTIVO', precios:{} };
 const esRegalia = o => ((o && o.items) || []).some(i => i.perfumeId === 'REG');
-const perfumeById = id => id === 'REG' ? REG : S.perfumes.find(p => p.id === id);
+/* Índice de perfumes (por id, concentraciones por nombre y nombre visible): con cientos de perfumes evita recorrer toda la lista cada vez. Se rehace al cambiar cualquier perfume. */
+let _ix = null;
+function ixP() {
+  const L = S.perfumes, t = Date.now();
+  if (_ix && _ix.L === L && _ix.n === L.length && t - _ix.t < 1500) return _ix;
+  const id = new Map(), g = new Map();
+  L.forEach(p => { id.set(p.id, p); const k = norm(p.marca) + '|' + norm(p.modelo); if (!g.has(k)) g.set(k, new Set()); g.get(k).add(norm(p.conc)); });
+  return _ix = { L, n:L.length, t, id, g, nom:new Map() };
+}
+const _col = new Intl.Collator('es');
+const cmpN = (a, b) => _col.compare(nombreP(a), nombreP(b));
+const perfumeById = id => id === 'REG' ? REG : (ixP().id.get(id) || S.perfumes.find(p => p.id === id));
 // "Frasco completo" se guarda bajo la clave 100, pero puede ser de 50, 75, 100 ml...: el tamaño real es el ml del perfume.
 const mlFrasco = p => num(p && p.ml) || 100;
 const mlReal = (p, ml) => num(ml) === 100 ? mlFrasco(p) : num(ml);
 const presName = (pid, ml) => pid === 'REG' ? 'Sin perfume indicado' : num(ml) === 100 ? 'Frasco completo ' + mlFrasco(perfumeById(pid)) + ' ml' : (PRES[ml] || ml + ' ml');
 const nomBase = p => (p.marca + ' ' + p.modelo).trim();
 /* Mismo nombre con distinta concentración (Versace Eros EDP y EDT): se escribe también la concentración para no confundirlos */
-const esDoble = o => { const l = S.perfumes.filter(x => norm(x.marca) === norm(o.marca) && norm(x.modelo) === norm(o.modelo)); return l.some(x => norm(x.conc) !== norm(l[0].conc)); };
+const esDoble = o => { const s = ixP().g.get(norm(o.marca) + '|' + norm(o.modelo)); return !!s && s.size > 1; };
 const mismaConc = (a, b) => !a.conc || !b.conc || norm(a.conc) === norm(b.conc) || !esDoble(a);
-const nombreP = p => p ? nomBase(p) + (S.perfumes.some(x => x.id !== p.id && x.modelo === p.modelo && x.marca === p.marca && x.conc !== p.conc) ? ' ' + (p.conc || '') : '') : '(perfume eliminado)';
+const nombreP = p => { if (!p) return '(perfume eliminado)'; const m = ixP().nom; let v = m.get(p); if (v === undefined) { v = nomBase(p) + (esDoble(p) ? ' ' + (p.conc || '') : ''); m.set(p, v); } return v; };
 
 /* ================= Cálculos ================= */
 function derive() {
@@ -1079,8 +1092,8 @@ function dbFail(e) {
     : 'No se pudo guardar. Inténtalo otra vez.';
   toast(msg);
 }
-const localPut = (col, obj) => { const i = S[col].findIndex(x => x.id === obj.id); if (i >= 0) S[col][i] = obj; else S[col].push(obj); };
-const localDel = (col, id) => { S[col] = S[col].filter(x => x.id !== id); };
+const localPut = (col, obj) => { _ix = null; const i = S[col].findIndex(x => x.id === obj.id); if (i >= 0) S[col][i] = obj; else S[col].push(obj); };
+const localDel = (col, id) => { _ix = null; S[col] = S[col].filter(x => x.id !== id); };
 async function saveDoc(col, obj) {
   localPut(col, obj); scheduleRender();
   try { const rest = JSON.parse(JSON.stringify(obj)); delete rest.id; await dbSet(col + '/' + obj.id, rest); return true; } catch (e) { dbFail(e); return false; }
@@ -1478,7 +1491,7 @@ VIEWS.inventario = function () {
   const ps = S.perfumes.filter(p => p.estado !== 'INACTIVO');
   const val = sum(ps, p => D[p.id].valor);
   const bajos = ps.filter(p => ['Agotado', 'Por agotarse', 'Revisar stock'].includes(stockInfo(p).label)).length;
-  const sorted = ps.slice().sort((a, b) => ORDEN_STOCK[stockInfo(a).label] - ORDEN_STOCK[stockInfo(b).label] || nombreP(a).localeCompare(nombreP(b)));
+  const sorted = ps.slice().sort((a, b) => ORDEN_STOCK[stockInfo(a).label] - ORDEN_STOCK[stockInfo(b).label] || cmpN(a, b));
   const EX = existencias();
   const tarjeta = p => {
     const s = D[p.id], si = stockInfo(p), e = EX[p.id], w = webEstado(p);
@@ -1488,7 +1501,7 @@ VIEWS.inventario = function () {
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="chip ' + w[1] + '">' + w[0] + '</span><span class="code">Costo $' + s.costoMl.toFixed(3) + '/ml</span></div>' +
       '<div class="acts"><button class="btn small" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + ic('plus') + 'Compra</button>' + (e.sellados ? '<button class="btn ghost small" type="button" data-act="abrirFrasco" data-id="' + esc(p.id) + '">Abrir para decants</button>' : '') + (e.abiertos > e.usados ? '<button class="btn ghost small" type="button" data-act="cerrarFrasco" data-id="' + esc(p.id) + '">Volver a sellado</button>' : '') + '<button class="btn ghost small" type="button" data-act="newAjuste" data-id="' + esc(p.id) + '">Ajustar</button></div></div></article>';
   };
-  const con = sorted.filter(p => D[p.id].ent > 0), sin = sorted.filter(p => !(D[p.id].ent > 0)).sort((a, b) => nombreP(a).localeCompare(nombreP(b)));
+  const con = sorted.filter(p => D[p.id].ent > 0), sin = sorted.filter(p => !(D[p.id].ent > 0)).sort((a, b) => cmpN(a, b));
   const cards = con.map(tarjeta).join('');
   const compras = S.compras.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || String(b.id).localeCompare(String(a.id)));
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Inventario</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Ingresar perfume</button></div>' +
@@ -1517,7 +1530,7 @@ const COL_CATS = [['Árabe', 'Perfumes Árabes'], ['Diseñador', 'Perfumes Dise�
 const COL_GENS = [['Hombre', 'Hombres'], ['Mujer', 'Mujeres']];
 function catList() {
   if (!S.perfumes.length) return '<div class="card empty"><b>Sin perfumes</b>Agrega el primero con “Nuevo perfume”.</div>';
-  const q = norm(S.qCat), orden = (a, b) => nombreP(a).localeCompare(nombreP(b));
+  const q = norm(S.qCat), orden = (a, b) => cmpN(a, b);
   const ps = S.perfumes.filter(p => !q || norm(nombreP(p) + ' ' + (p.sku || '')).includes(q));
   if (q && !ps.length) return '<div class="card empty"><b>Sin resultados</b>Prueba con otro nombre o código.</div>';
   let h = '';
@@ -1753,7 +1766,7 @@ function showErr(msg, id) {
   const el = id && document.getElementById(id); if (el) { const f = el.closest('.fld'); if (f) f.classList.add('bad'); el.focus({ preventScroll:true }); }
 }
 const errBox = () => '<div class="note bad" id="ferr" role="alert" hidden></div>';
-const activos = () => S.perfumes.filter(p => p.estado !== 'INACTIVO').sort((a, b) => nombreP(a).localeCompare(nombreP(b)));
+const activos = () => S.perfumes.filter(p => p.estado !== 'INACTIVO').sort((a, b) => cmpN(a, b));
 
 /* ---------------- Pedido: detalle ---------------- */
 function waTemplates(o) {
@@ -1885,16 +1898,23 @@ function orderFormHTML(d, edit) {
   <div class="totbox" id="of-tot"></div><div id="of-warn" class="stack"></div></div>`;
 }
 function renderLines() {
-  const d = FORM.d, ps = S.perfumes.filter(p => p.estado !== 'INACTIVO' || d.items.some(i => i.perfumeId === p.id)).sort((a, b) => nombreP(a).localeCompare(nombreP(b)));
+  const d = FORM.d, ps = S.perfumes.filter(p => p.estado !== 'INACTIVO' || d.items.some(i => i.perfumeId === p.id)).sort((a, b) => cmpN(a, b));
   $('#of-lines').innerHTML = d.items.length ? d.items.map((it, i) => it.pack ? `<div class="oline" data-i="${i}">
     <div class="full"><b>${esc(packNom(it.pack))}</b><div style="font-size:13px;color:var(--muted)">${it.ps.length} decants de ${it.ml} ml: ${esc(packLista(it))}</div></div>
     <div class="l3"><label class="fld"><span>Precio del pack ($)</span><input data-f="l-precio" type="number" step="0.01" inputmode="decimal" value="${esc(it.precio)}"></label><label class="fld"><span>Cantidad</span><input data-f="l-qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty)}"></label><button class="btn danger small" type="button" data-act="rmLine" data-i="${i}" aria-label="Quitar pack">${ic('trash')}</button></div></div>` : `<div class="oline" data-i="${i}">
-    <div class="full"><select data-f="l-perfume" aria-label="Perfume">${ps.map(p => opt(p.id, nombreP(p), p.id === it.perfumeId)).join('')}</select></div>
+    <div class="full"><select data-f="l-perfume" aria-label="Perfume">${perfOpts(ps, it.perfumeId)}</select></div>
     <div class="l3"><select data-f="l-ml" aria-label="Presentación">${[5, 10, 100].map(m => opt(m, m === 100 ? 'Frasco ' + mlFrasco(perfumeById(it.perfumeId)) + ' ml' : PRES_SHORT[m], +m === +it.ml)).join('')}</select><input data-f="l-qty" type="number" min="1" step="1" inputmode="numeric" value="${esc(it.qty)}" aria-label="Cantidad"><button class="btn danger small" type="button" data-act="rmLine" data-i="${i}" aria-label="Quitar producto">${ic('trash')}</button></div>
     <div class="full"><label class="fld"><span>Precio unitario ($)</span><input data-f="l-precio" type="number" step="0.01" inputmode="decimal" value="${esc(it.precio)}"></label></div></div>`).join('') : '<div class="note">Agrega un pack o un perfume suelto.</div>';
 }
+/* Lista de perfumes para elegir: primero los que tienes, luego los que están en la página y al final el resto (bajo pedido) */
+const tengoP = p => !!D[p.id] && D[p.id].ent > 0 && D[p.id].stock >= 2;
+function perfOpts(ps, sel) {
+  const a = [], b = [], c = []; ps.forEach(p => (tengoP(p) ? a : p.publicar ? b : c).push(p));
+  return [['Los tienes', a], ['En la página, bajo pedido', b], ['Sin publicar', c]].map(([t, l]) => l.length ? `<optgroup label="${t}">${l.map(p => opt(p.id, nombreP(p), p.id === sel)).join('')}</optgroup>` : '').join('');
+}
 function muestraDefault(cat) {
-  const ps = activos().filter(p => !cat || p.tipo === cat).sort((x, y) => (D[x.id] ? D[x.id].costoMl : 0) - (D[y.id] ? D[y.id].costoMl : 0));
+  const pc = activos().filter(p => !cat || p.tipo === cat), pt = pc.filter(tengoP), pp = pc.filter(p => p.publicar);
+  const ps = (pt.length ? pt : pp.length ? pp : pc).sort((x, y) => (D[x.id] ? D[x.id].costoMl : 0) - (D[y.id] ? D[y.id].costoMl : 0));
   return ps.length ? ps[0].id : '';
 }
 // Sugiere las muestras según el combo (la más económica); conserva las que ya elegiste.
@@ -1912,7 +1932,7 @@ function autoMuestras(d) {
 function muestraOpts(pid) {
   const ps = activos(), cats = CATS.concat([...new Set(ps.map(p => p.tipo))].filter(c => c && !CATS.includes(c)));
   const lista = ps.some(p => p.id === pid) || !perfumeById(pid) ? ps : ps.concat([perfumeById(pid)]);
-  return cats.map(c => { const g = lista.filter(p => p.tipo === c); return g.length ? `<optgroup label="${esc(c)}">${g.map(p => opt(p.id, nombreP(p), p.id === pid)).join('')}</optgroup>` : ''; }).join('');
+  return perfOpts(lista, pid);
 }
 function renderMuestras() {
   const d = FORM.d, res = promoPorPack(d.items);
@@ -3245,7 +3265,7 @@ function candidatos(p) {
 const ofKey = o => o.id || 'pf';
 function reponerRows() {
   return S.perfumes.filter(p => p.estado !== 'INACTIVO' && (['Agotado', 'Por agotarse', 'Revisar stock'].includes(stockInfo(p).label) || p.agotado === true))
-    .sort((a, b) => nombreP(a).localeCompare(nombreP(b)))
+    .sort((a, b) => cmpN(a, b))
     .map(p => { const c = candidatos(p), sold = vendidoMl(p.id, 30); return { pid:p.id, on:true, qty:Math.max(1, Math.ceil(sold / mlFrasco(p))), of:c.length ? ofKey(c[0]) : '' }; });
 }
 function reponerHTML() {
@@ -3334,7 +3354,7 @@ function openEspera(id, pid) {
   const ps = activos(), pf = ex ? ex.perfumeId : (pid || '');
   const d = ex ? clone(ex) : { id:'', perfumeId:pf, nombre:'', tel:'', ml:0, nota:'', fecha:todayISO(), avisado:false };
   FORM = { kind:'espera', d, edit:!!ex };
-  const lista = ps.concat(ex && !ps.some(p => p.id === ex.perfumeId) && perfumeById(ex.perfumeId) ? [perfumeById(ex.perfumeId)] : []).sort((a, b) => (disponibleP(a) - disponibleP(b)) || nombreP(a).localeCompare(nombreP(b)));
+  const lista = ps.concat(ex && !ps.some(p => p.id === ex.perfumeId) && perfumeById(ex.perfumeId) ? [perfumeById(ex.perfumeId)] : []).sort((a, b) => (disponibleP(a) - disponibleP(b)) || cmpN(a, b));
   openSheet(ex ? 'En espera: ' + (ex.nombre || '') : 'Anotar en la lista de espera', `<div class="form">${errBox()}
     <label class="fld"><span>Perfume que espera</span><select id="es-perfume">${opt('', 'Elegir…', !d.perfumeId)}${lista.map(p => opt(p.id, nombreP(p) + (disponibleP(p) ? '' : ' (agotado)'), p.id === d.perfumeId)).join('')}</select></label>
     <div class="g2"><label class="fld"><span>Nombre</span><input id="es-nombre" value="${esc(d.nombre)}" autocomplete="off"></label><label class="fld"><span>WhatsApp</span><input id="es-tel" type="tel" inputmode="tel" value="${esc(d.tel)}" placeholder="6200-3794"></label></div>
@@ -3764,7 +3784,7 @@ function lpTexto() {
     if (f.tipo && f.tipo !== tipo) return;
     LP_GENS.forEach(([gen, gt]) => {
       if (f.gen && f.gen !== gen) return;
-      const lineas = lpPerfumes().filter(p => p.tipo === tipo && p.genero === gen).sort((a, b) => nombreP(a).localeCompare(nombreP(b))).map(p => {
+      const lineas = lpPerfumes().filter(p => p.tipo === tipo && p.genero === gen).sort((a, b) => cmpN(a, b)).map(p => {
         const ago = agotadoKeys(p), partes = [5, 10].filter(k => num(p.precios[k]) > 0 && !(f.disp && ago.indexOf(k) !== -1)).map(k => k + ' ml ' + money(num(p.precios[k])) + (ago.indexOf(k) !== -1 ? ' (agotado)' : ''));
         return partes.length ? '• ' + nombreP(p) + ': ' + partes.join(' · ') : '';
       }).filter(Boolean);
@@ -3783,7 +3803,7 @@ function captionTexto(p) {
   return nombreP(p) + '\n' + [p.conc, p.tipo, p.genero].filter(Boolean).join(' · ') + '\n' + precios + '\nPídelo en ' + WEB_URL + '\n#decants ' + tag + ' #elixirpty #perfumespanama';
 }
 VIEWS.lista = function () {
-  const f = S.lp, txt = lpTexto(), pubs = lpPerfumes().sort((a, b) => nombreP(a).localeCompare(nombreP(b)));
+  const f = S.lp, txt = lpTexto(), pubs = lpPerfumes().sort((a, b) => cmpN(a, b));
   if (!pubs.some(p => p.id === S.lpPerf)) S.lpPerf = pubs[0] ? pubs[0].id : '';
   const chip = (k, v, lb, cur) => '<button type="button" data-act="lpF" data-k="' + k + '" data-v="' + esc(v) + '" aria-pressed="' + (cur === v) + '">' + lb + '</button>';
   return '<div class="pagehead"><div><h1>Lista de precios</h1><p>Para enviar por WhatsApp o publicar en historias</p></div></div>' +
@@ -5500,7 +5520,7 @@ const ACT = {
   delOrder: async el => { closeSheet(); const o = S.pedidos.find(x => x.id === el.dataset.id); if (o && o.origen === 'chatbot') await anotarBorrado(o); await removeDoc('pedidos', el.dataset.id); toast('Pedido eliminado para siempre'); },
   copyWa: async () => { try { await navigator.clipboard.writeText(val('wa-txt')); toast('Mensaje copiado'); } catch (e) { const t = $('#wa-txt'); t.focus(); t.select(); toast('Selecciona el texto y cópialo.'); } },
   addLine: () => {
-    const p = activos()[0]; if (!p) { toast('Primero crea un perfume en Catálogo.'); return; }
+    const pa = activos(), p = pa.find(tengoP) || pa.find(x => x.publicar) || pa[0]; if (!p) { toast('Primero crea un perfume en Catálogo.'); return; }
     const ml = num(p.precios && p.precios[10]) ? 10 : (num(p.precios && p.precios[5]) ? 5 : (num(p.precios && p.precios[100]) ? 100 : 10));
     FORM.d.items.push({ perfumeId:p.id, ml, qty:1, precio:num(p.precios && p.precios[ml]) });
     renderLines(); renderMuestras(); updateTotals();
