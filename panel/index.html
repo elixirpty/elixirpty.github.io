@@ -321,6 +321,9 @@ h2.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(
 .pagehead h1{font:600 28px/1.1 var(--display);letter-spacing:.03em}
 .pagehead p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
 .backlink{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:700 14px var(--body);padding:0 0 12px;margin-left:-4px}
+.segfin{margin:14px 0 6px;display:grid;grid-template-columns:1fr 1fr;overflow:visible}.segfin button{justify-content:center;text-align:center}
+@media(min-width:720px){.segfin{grid-template-columns:repeat(4,1fr)}}
+.fin .pagehead h1{font-size:19px}
 .backlink .ic{width:19px;height:19px}
 
 /* Indicadores */
@@ -670,7 +673,7 @@ if (!standalone && !visto() && /iphone|ipad/i.test(navigator.userAgent)) { $('fb
       <div class="brandbox"><img class="logo" alt="" width="40" height="40" src="data:image/jpeg;base64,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"><div class="brand"><b>ELIXIR</b><span>Control del negocio</span></div></div>
       <div class="acts">
         <button class="pill" id="syncpill" data-act="openSync" type="button" aria-label="Estado de la página web"><i class="dot"></i><span id="synctxt">Página</span></button>
-        <button class="iconbtn add" data-act="openIngreso" type="button" aria-label="Ingresar perfume al inventario"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="iconbtn add" data-act="openIngreso" type="button" aria-label="Registrar compra"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="iconbtn" data-act="openSettings" type="button" aria-label="Ajustes"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.3 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12a7 7 0 0 0 .1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg></button>
       </div>
     </div>
@@ -995,25 +998,13 @@ function gananciaTipos(os) {
   r.fr.gan = r.fr.ven - r.fr.costo; r.dec.gan = r.dec.ven - r.dec.costo; r.reg.gan = r.reg.ven - r.reg.costo;
   return r;
 }
-// Por atender y por cobrar separados por tipo. Un pedido con frasco y decants cuenta en los dos; el saldo se reparte según lo vendido de cada tipo.
-function pendTipos(atender, cobrar) {
-  const z = () => ({ nAt:0, undAt:0, nCob:0, cob:0 }), r = { fr:z(), dec:z() };
-  atender.forEach(o => { const s = partePedido(o); if (s.hasFr) { r.fr.nAt++; r.fr.undAt += s.uFr; } if (s.hasDec) { r.dec.nAt++; r.dec.undAt += s.uDec; } });
-  cobrar.forEach(o => {
-    const s = partePedido(o), saldo = num(o.total) - num(o.pagado);
-    r.fr.cob += saldo * s.sh; r.dec.cob += saldo * (1 - s.sh);
-    if (s.hasFr && s.sh > 0) r.fr.nCob++; if (s.hasDec && s.sh < 1) r.dec.nCob++;
-  });
-  return r;
-}
-function tipoPanelHTML(g, p, mes) {
+function tipoPanelHTML(g, mes) {
   const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-  const card = (ico, nom, x, y, unid) => '<div class="card tcard"><div class="th"><span class="kic">' + ic(ico) + '</span>' + nom + '</div><div class="tg">' +
+  const card = (ico, nom, x, unid) => '<div class="card tcard"><div class="th"><span class="kic">' + ic(ico) + '</span>' + nom + '</div><div class="tg">' +
     '<div><small>Ventas de ' + mes + '</small><b>' + money(x.ven) + '</b><i>' + (x.und ? pl(x.und, unid[0], unid[1]) : 'Sin ventas aún') + '</i></div>' +
     '<div><small>Ganancia de ' + mes + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' + (x.ven > 0 ? 'Margen ' + pct(x.gan / x.ven) : '—') + '</i></div>' +
-    '<div><small>Por atender</small><b>' + y.nAt + '</b><i>' + (y.nAt ? pl(y.nAt, 'pedido', 'pedidos') + ' · ' + pl(y.undAt, unid[0], unid[1]) : 'nada pendiente') + '</i></div>' +
-    '<div><small>Por cobrar</small><b>' + money(y.cob) + '</b><i>' + (y.nCob ? pl(y.nCob, 'pedido', 'pedidos') : 'al día') + '</i></div></div></div>';
-  return '<h2 class="sec">Frasco sellado y decants</h2><div class="tipos">' + card('box', 'Frasco en caja sellada', g.fr, p.fr, ['frasco', 'frascos']) + card('vial', 'Decants', g.dec, p.dec, ['decant', 'decants']) + '</div>';
+    '</div></div>';
+  return '<h2 class="sec">Frasco sellado y decants</h2><div class="tipos">' + card('box', 'Frasco en caja sellada', g.fr, ['frasco', 'frascos']) + card('vial', 'Decants', g.dec, ['decant', 'decants']) + '</div>';
 }
 function tipoKpisHTML(t, titulo) {
   const k = (ico, lbl, x, nom) => '<div class="kpi"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' +
@@ -1179,7 +1170,14 @@ function subscribe() {
 function reintentarDatos() { S.fail = ''; S.slow = false; S.loaded = {}; if (DB && DB.refreshAuth) DB.refreshAuth(); subscribe(); render(); }
 /* ================= Pantallas ================= */
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['ventas', 'Ventas'], ['compras', 'Compras'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
-const MAS = ['mas', 'clientes', 'reportes', 'proveedores', 'insumos', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'inversion', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
+const MAS = ['mas', 'clientes', 'reportes', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'inversion', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
+const DE_COMPRAS = ['proveedores', 'insumos'];   // pantallas que cuelgan de “Compras”
+const FINANZAS = [['inversion', 'Rentabilidad'], ['reportes', 'Reportes'], ['cierre', 'Cierre y meta'], ['capital', 'Rotación']];   // una sola pantalla con 4 pestañas
+const tabMadre = k => DE_COMPRAS.includes(k) ? 'compras' : MAS.includes(k) ? 'mas' : k;
+function vistaHTML(k) {
+  if (!FINANZAS.some(f => f[0] === k)) return VIEWS[k]();
+  return '<h1 style="font:500 28px var(--display)">Finanzas</h1><div class="seg segfin" role="group" aria-label="Finanzas">' + FINANZAS.map(([v, t]) => '<button type="button" data-act="finVer" data-k="' + v + '" aria-pressed="' + (k === v) + '">' + t + '</button>').join('') + '</div><div class="fin">' + VIEWS[k]() + '</div>';
+}
 const VIEWS = {};
 
 function toast(msg) {
@@ -1200,14 +1198,14 @@ function render() {
   webImportar();
   if (accVista()) return;
   D = derive();
-  view.innerHTML = (MAS.includes(S.tab) && S.tab !== 'mas' ? '<button class="backlink" type="button" data-act="goTab" data-k="mas">' + ic('back') + 'Más</button>' : '') + avisoPedidosHTML() + VIEWS[S.tab]();
+  view.innerHTML = (tabMadre(S.tab) !== S.tab ? '<button class="backlink" type="button" data-act="goTab" data-k="' + tabMadre(S.tab) + '">' + ic('back') + (tabMadre(S.tab) === 'compras' ? 'Compras' : 'Más') + '</button>' : '') + avisoPedidosHTML() + vistaHTML(S.tab);
   renderTabs(); renderSyncPill();
 }
 function renderTabs() {
   try { const n = sinVer().length; document.title = (n ? '(' + n + ') ' : '') + 'ELIXIR Control'; } catch (e) {}
   const nuevos = S.pedidos.filter(o => o.estado === 'Nuevo').length;
   $('#tabs').innerHTML = TABS.map(([k, l]) =>
-    '<button class="tab" type="button" data-act="tab" data-k="' + k + '"' + (S.tab === k || (k === 'mas' && MAS.includes(S.tab)) ? ' aria-current="page"' : '') + '>' + ic(k) + '<span>' + l + '</span>' +
+    '<button class="tab" type="button" data-act="tab" data-k="' + k + '"' + (tabMadre(S.tab) === k ? ' aria-current="page"' : '') + '>' + ic(k) + '<span>' + l + '</span>' +
     (k === 'pedidos' && nuevos ? '<i class="badge">' + nuevos + '</i>' : '') + '</button>').join('');
 }
 function pendiente() { const c = C(); return num(c.catalogoVersion) > num(c.publicadoVersion) || (allLoaded() && dispSig() !== String(c.dispPublicada || '')); }
@@ -1357,11 +1355,11 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + inversionCard() + quincenaCard(true) + metaCardHTML() +
+    '</div>' + tipoPanelHTML(gananciaTipos(pm), MESES[+hoy.slice(5, 7) - 1]) + inversionCard() + quincenaCard(true) + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
-    '<button class="qbtn" type="button" data-act="openIngreso">' + ic('box') + 'Ingresar perfume</button>' +
+    '<button class="qbtn" type="button" data-act="openIngreso">' + ic('box') + 'Registrar compra</button>' +
     '<button class="qbtn" type="button" data-act="openSync">' + ic('cloud') + 'Actualizar página</button>' +
     '</div>' +
     (atender.length ? '<h2 class="sec">Por atender</h2><div class="card flat">' + atender.slice(0, 6).map(o => orderRow(o)).join('') + (atender.length > 6 ? '<button class="row" type="button" data-act="goTab" data-k="pedidos" style="grid-template-columns:1fr auto"><span class="t">Ver los ' + atender.length + ' pedidos</span>' + ic('chevron') + '</button>' : '') + '</div>' : '') +
@@ -1517,7 +1515,7 @@ function openCompraDatos() {
     const p = perfumeById(c.perfumeId), pv = String(c.proveedor || '').trim(), ls = pv && !nom.includes(pv) ? nom.concat([pv]) : nom;
     return '<div class="card stack" style="gap:10px;padding:12px"><div style="display:flex;gap:10px;align-items:center">' + fotoFila(p) + '<span><b>' + esc(nombreP(p)) + '</b><div style="font-size:13px;color:var(--muted)">' + plur(num(c.frascos), 'frasco', 'frascos') + ' · ' + money(c.costoUnit) + (num(c.frascos) > 1 ? ' c/u' : '') + '</div></span></div>' +
       '<div class="g2"><label class="fld"><span>Proveedor</span><select id="cd-p' + i + '">' + opt('', 'Elegir…', !pv) + ls.map(x => opt(x, x, x === pv)).join('') + '</select></label><label class="fld"><span>Día de compra</span><input id="cd-f' + i + '" type="date" max="' + todayISO() + '" value="' + (compraSinFecha(c) ? '' : esc(c.fecha)) + '"></label></div>' + (pv ? '' : compraPista(c)) + '</div>';
-  }).join('') + '<p style="margin:0;color:var(--muted);font-size:13px">¿Falta un proveedor? Agrégalo primero en Más → Proveedores.</p></div>',
+  }).join('') + '<p style="margin:0;color:var(--muted);font-size:13px">¿Falta un proveedor? Agrégalo primero en Compras → Proveedores.</p></div>',
     '<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveCompraDatos">Guardar</button>');
 }
 async function saveCompraDatos() {
@@ -1541,13 +1539,13 @@ function comprasPorProveedorHTML(l, tot) {
 }
 /* Todo lo comprado de cada perfume, aunque ya se haya vendido (completo o por decants), y en qué quedó cada frasco */
 function comprasPorPerfumeHTML(l, tot) {
-  const m = new Map(), EX = existencias(), vf = {}; frascosVendidos().forEach(x => { vf[x.i.perfumeId] = (vf[x.i.perfumeId] || 0) + (num(x.i.qty) || 1); });
+  const m = new Map(), EX = existencias();
   l.forEach(c => { if (!m.has(c.perfumeId)) m.set(c.perfumeId, []); m.get(c.perfumeId).push(c); });
   const r = [...m].map(([id, cs]) => ({ p:perfumeById(id), cs, n:sum(cs, c => num(c.frascos)), v:sum(cs, tot) })).sort((a, b) => b.n - a.n || cmpN(a.p, b.p));
   return cabSec('Perfumes comprados', plur(r.length, 'perfume', 'perfumes') + ' · ' + plur(sum(r, x => x.n), 'frasco', 'frascos')) + '<div class="card flat" id="com-perf">' + r.map(x => {
-    const e = x.p && EX[x.p.id], ven = x.p ? num(vf[x.p.id]) : 0;
-    const est = e ? [ven ? plur(ven, 'vendido completo', 'vendidos completos') : '', e.abiertos ? plur(e.abiertos, 'abierto para decants', 'abiertos para decants') : '', e.sellados ? plur(e.sellados, 'sellado', 'sellados') : '', e.falta ? 'falta comprar ' + e.falta : ''].filter(Boolean).join(' · ') : '';
-    const cab = fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + est + '</div>' + (x.cs.length === 1 ? '<div class="s">' + compraDatos(x.cs[0]) + '</div>' : '') + '</span><span class="r"><span class="amt">' + plur(x.n, 'comprado', 'comprados') + '</span><span class="code">' + money(x.v) + '</span></span>';
+    const e = x.p && EX[x.p.id];
+    const est = e && e.falta ? 'Falta comprar ' + e.falta + ' para un pedido' : '';
+    const cab = fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div>' + (est ? '<div class="s" style="color:var(--accent)">' + est + '</div>' : '') + (x.cs.length > 1 ? '<div class="s">' + [...new Set(x.cs.map(c => c.proveedor || 'Falta proveedor'))].map(esc).join(' · ') + '</div>' : '') + (x.cs.length === 1 ? '<div class="s">' + compraDatos(x.cs[0]) + '</div>' : '') + '</span><span class="r"><span class="amt">' + plur(x.n, 'comprado', 'comprados') + '</span><span class="code">' + money(x.v) + '</span></span>';
     return x.cs.length === 1 ? '<button class="row" type="button" data-act="openCompra" data-id="' + esc(x.cs[0].id) + '">' + cab + '</button>'
       : '<details class="comg"><summary class="row">' + cab + '</summary>' + x.cs.map(c => '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span></span><span><div class="s">' + plur(num(c.frascos), 'frasco', 'frascos') + ' · ' + compraDatos(c) + '</div></span><span class="r"><span class="code">' + money(tot(c)) + '</span></span></button>').join('') + '</details>';
   }).join('') + '</div>';
@@ -1834,8 +1832,8 @@ VIEWS.reportes = function () {
 VIEWS.mas = function () {
   const t = (ico, titulo, sub, act, k) => '<button class="mas-tile" type="button" data-act="' + act + '"' + (k ? ' data-k="' + k + '"' : '') + '><span class="mas-ic">' + ic(ico) + '</span><span class="mas-tx"><b>' + titulo + '</b><small>' + sub + '</small></span>' + ic('chevron') + '</button>';
   const pl = (n, a, b) => n + (n === 1 ? a : b);
-  const np = S.proveedores.length, no = S.ofertas.length, nc = S.clientes.length, ne = esperaPend().length;
-  const mm = C().metaMes, eh = entPend().filter(o => entGrupo(o) === 'hoy').length, em = entPend().filter(o => entGrupo(o) === 'man').length, cb = cobrosAtrasados(), st = segTotal(), fx = fechasProx()[0];
+  const nc = S.clientes.length, ne = esperaPend().length;
+  const eh = entPend().filter(o => entGrupo(o) === 'hoy').length, em = entPend().filter(o => entGrupo(o) === 'man').length, cb = cobrosAtrasados(), st = segTotal(), fx = fechasProx()[0];
   const grid = l => '<div class="mas-grid" style="margin-top:10px">' + l.join('') + '</div>';
   return '<div class="pagehead"><div><h1>Más</h1><p>Todo lo demás de tu negocio</p></div></div>' +
     '<h2 class="sec">Día a día</h2>' + grid([
@@ -1847,18 +1845,12 @@ VIEWS.mas = function () {
     '<h2 class="sec">Vender más</h2>' + grid([
       t('calendar', 'Fechas fuertes', fx ? fx.nombre + ' ' + enDias(fx.dias) : 'Día de la Madre, Navidad y más', 'goTab', 'fechas'),
       t('calc', 'Combos y promos', 'Cuánto ganas con cada combo', 'goTab', 'combos'),
-      t('percent', 'Descuentos y referidos', C().descuentos ? (S.cupones.length ? pl(S.cupones.filter(cp => cuponEstado(cp).k === 'ok').length, ' código activo', ' códigos activos') : 'Códigos para clientes nuevos') : 'Desactivado por ahora · solo tu control', 'goTab', 'cupones'),
+      ...(C().descuentos ? [t('percent', 'Descuentos y referidos', S.cupones.length ? pl(S.cupones.filter(cp => cuponEstado(cp).k === 'ok').length, ' código activo', ' códigos activos') : 'Códigos para clientes nuevos', 'goTab', 'cupones')] : []),
       t('scale', 'Competencia', S.competencia.length ? pl(S.competencia.length, ' precio anotado', ' precios anotados') : 'Compara tus precios con otras tiendas', 'goTab', 'competencia'),
       t('pie', 'Canales de venta', 'Dónde vendes más y cuánto ganas', 'goTab', 'canales')]) +
     '<h2 class="sec">Tu negocio</h2>' + grid([
-      t('proveedores', 'Proveedores', np ? pl(np, ' proveedor', ' proveedores') + ' · ' + pl(no, ' precio', ' precios') : 'Anota los precios que te ofrecen', 'goTab', 'proveedores'),
-      t('box', 'Insumos', S.insumos.length ? pl(S.insumos.length, ' insumo', ' insumos') + (S.insumos.some(i => insInfo(i).tone) ? ' · hay alertas' : '') : 'Frascos, cajas y stickers', 'goTab', 'insumos'),
-      t('coin', 'Capital y rotación', 'Dinero en inventario y qué se mueve', 'goTab', 'capital'),
+      t('coin', 'Finanzas', 'Rentabilidad, reportes, cierre del mes y rotación', 'goTab', 'inversion'),
       t('clientes', 'Clientes', nc ? pl(nc, ' cliente', ' clientes') + ' y cumpleaños' : 'Tus clientes y cumpleaños', 'goTab', 'clientes')]) +
-    '<h2 class="sec">Resumen</h2>' + grid([
-      t('coin', 'Inversión y rentabilidad', 'Cuánto has invertido y cuánto has ganado', 'goTab', 'inversion'),
-      t('reportes', 'Reportes', 'Ventas, ganancias y gastos', 'goTab', 'reportes'),
-      t('trend', 'Cierre y meta', mm && (num(mm.ventas) > 0 || num(mm.ganancia) > 0) ? 'Resumen semanal y avance de tu meta' : 'Resumen semanal y meta del mes', 'goTab', 'cierre')]) +
     '<h2 class="sec">Sistema</h2>' + grid([
       t('gear', 'Ajustes', 'Costos, márgenes, redes y apariencia', 'openSettings'),
       t('cloud', 'Respaldo', 'Guarda o restaura tu información', 'openExport')]);
@@ -2447,7 +2439,7 @@ function openIngreso() {
   const ult = S.compras.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))[0];
   const concs = CONCS.concat(uniq('conc').filter(c => !CONCS.includes(c)));
   const n = (id, lbl, extra) => `<label class="fld"><span>${lbl}</span><input id="${id}" data-f="ig" type="number" step="0.01" inputmode="decimal" ${extra || ''}></label>`;
-  openSheet('Ingresar perfume', `<div class="form">${errBox()}
+  openSheet('Registrar compra', `<div class="form">${errBox()}
     <p style="margin:0;color:var(--muted)">Para un perfume nuevo o una compra de uno que ya tienes. Entra al inventario, al panel y, al publicar, a la página web.</p>
     <div id="ig-match"></div>
     <div style="display:flex;gap:14px;align-items:center"><span id="ig-thumb">${thumb({}, true)}</span><div class="stack" style="gap:8px"><button class="btn ghost small" type="button" data-act="pickFoto">${ic('camera')}<span id="ig-fbtn">Agregar foto</span></button><small style="color:var(--muted)" id="ig-fnote">Se ve en el panel al instante y en la página cuando la publiques.</small></div></div>
@@ -2670,7 +2662,7 @@ function openSettings() {
   const f = (id, lbl, v, extra) => `<label class="fld"><span>${lbl}</span><input id="${id}" type="number" step="0.01" inputmode="decimal" value="${esc(v)}" ${extra || ''}></label>`;
   openSheet('Ajustes del negocio', `<div class="form">${errBox()}
     <label class="fld"><span>WhatsApp Business (con código de país)</span><input id="st-wa" inputmode="numeric" value="${esc(c.whatsapp)}"><small>Es el número que recibe los pedidos de la página.</small></label>
-    <h3>Materiales por unidad vendida</h3><small style="color:var(--muted);margin-top:-8px">Solo lo que no es perfume: frasquito, jeringuilla, sticker, bolsita, caja, mano de obra. El perfume se calcula aparte, perfume por perfume, con lo que te cobra tu proveedor. Si registras tus insumos en Más → Insumos, el costo de cada decant se calcula solo con ellos y reemplaza estos valores.</small>
+    <h3>Materiales por unidad vendida</h3><small style="color:var(--muted);margin-top:-8px">Solo lo que no es perfume: frasquito, jeringuilla, sticker, bolsita, caja, mano de obra. El perfume se calcula aparte, perfume por perfume, con lo que te cobra tu proveedor. Si registras tus insumos en Compras → Insumos, el costo de cada decant se calcula solo con ellos y reemplaza estos valores.</small>
     <div class="g2">${f('st-c2', 'Muestra 2 ml ($)', c.costos.m2)}${f('st-c5', 'Decant 5 ml ($)', c.costos.d5)}${f('st-c10', 'Decant 10 ml ($)', c.costos.d10)}${f('st-c100', 'Frasco completo: bolsa y otros ($)', c.costos.frasco)}</div>
     <h3>Márgenes y alertas</h3>
     <div class="g2">${f('st-mmin', 'Margen mínimo (%)', Math.round(c.margenMin * 1000) / 10)}${f('st-mobj', 'Margen objetivo (%)', Math.round(c.margenObj * 1000) / 10)}${f('st-itbms', 'ITBMS (%)', Math.round(c.itbms * 1000) / 10)}${f('st-alerta', 'Alerta de stock (ml)', c.alertaMl)}</div>
@@ -3442,6 +3434,7 @@ function invAtajos() {
   const n = reponerRows().length, ins = S.insumos.filter(i => insInfo(i).tone).length;
   return '<div class="mas-grid" style="margin-top:14px">' +
     masTile('proveedores', 'Pedir a proveedores', n ? n + (n === 1 ? ' perfume por reponer' : ' perfumes por reponer') : 'Armar un pedido y ver el total', 'openReponer') +
+    masTile('scale', 'Proveedores', plur(S.proveedores.length, 'proveedor', 'proveedores') + ' · ' + plur(S.ofertas.length, 'precio', 'precios'), 'goTab', 'proveedores') +
     masTile('box', 'Insumos', S.insumos.length ? (ins ? ins + ' con poco stock' : S.insumos.length + ' al día') : 'Frascos, cajas y stickers', 'goTab', 'insumos') + '</div>';
 }
 
@@ -3585,8 +3578,6 @@ VIEWS.cierre = function () {
     (hay ? '<div class="card stack">' + (m.mv > 0 ? metaBar('Ventas', m.v, m.mv) : '') + (m.mg > 0 ? metaBar('Ganancia', m.g, m.mg) : '') +
       '<div style="color:var(--muted);font-size:13px">' + (m.mv > 0 ? (m.v >= m.mv ? '¡Meta de ventas cumplida! ' : 'Faltan ' + money(m.mv - m.v) + (m.quedan > 0 ? ' en ' + m.quedan + (m.quedan === 1 ? ' día (' + money((m.mv - m.v) / m.quedan) + ' por día). ' : ' días (' + money((m.mv - m.v) / m.quedan) + ' por día). ') : '. ')) + 'A este ritmo cerrarías el mes en ≈ ' + money(m.proy) + '.' : '') + '</div></div>'
       : '<div class="card empty"><b>Aún no tienes meta</b>Fija cuánto quieres vender y ganar este mes y el panel te muestra tu avance en Inicio.<div style="margin-top:12px"><button class="btn small" type="button" data-act="openMeta">Fijar meta del mes</button></div></div>') +
-    '<div class="cols"><div><h2 class="sec">Más vendidos</h2><div class="card">' + (r.top.length ? r.top.map(t => hb(t.n + ' · ' + t.u + ' und.', t.ing, Math.max(1, r.top[0].ing))).join('') : '<div class="empty" style="padding:10px">Sin ventas en este período.</div>') + '</div></div>' +
-    '<div><h2 class="sec">Mejores clientes</h2><div class="card">' + (r.clientes.length ? r.clientes.map(c => hb(c.n, c.t, Math.max(1, r.clientes[0].t))).join('') : SIN_FIELES) + '</div></div></div>' +
     '<h2 class="sec">Para la próxima semana</h2><div class="mas-grid" style="margin-top:0">' +
     masTile('proveedores', 'Pedir a proveedores', porRepo ? porRepo + (porRepo === 1 ? ' perfume por reponer' : ' perfumes por reponer') : 'Armar un pedido y ver el total', 'openReponer') +
     masTile('bell', 'Lista de espera', esp ? esp + (esp === 1 ? ' persona espera' : ' personas esperan') : 'Nadie en espera', 'goTab', 'espera') + '</div>' +
@@ -3888,9 +3879,8 @@ VIEWS.capital = function () {
   const kp = (lbl, v, sub) => '<div class="kpi"><small>' + lbl + '</small><b>' + v + '</b><i>' + sub + '</i></div>';
   const bloque = (tit, filas, vacio) => '<h2 class="sec">' + tit + '</h2>' + (filas.length ? '<div class="card flat">' + filas.join('') + '</div>' : '<div class="card empty" style="padding:16px">' + vacio + '</div>');
   return '<div class="pagehead"><div><h1>Capital y rotación</h1><p>Cuánto dinero tienes puesto en perfumes y qué tan rápido se venden</p></div></div>' +
-    (ps.length ? '<div class="kpis">' + kp('Invertido', money(invertido), 'en compras de perfumes') + kp('Stock al costo', money(stockCosto), 'lo que tienes en frascos') + kp('Ya vendiste', money(ingresos), os.length + (os.length === 1 ? ' pedido' : ' pedidos')) + kp('Recuperado', Math.round(rec * 100) + ' %', 'de lo invertido') + '</div>' +
-      '<div class="card stack" style="margin-top:12px"><div class="rowhead"><span>Recuperación de la inversión</span><b class="mono">' + Math.round(rec * 100) + ' %</b></div><div class="meter' + (rec >= 1 ? '' : ' low') + '"><i style="width:' + Math.min(100, rec * 100) + '%"></i></div><small style="color:var(--muted)">' + (rec >= 1 ? 'Ya recuperaste todo lo que invertiste en perfumes.' : 'Te faltan ' + money(invertido - ingresos) + ' de ventas para recuperar lo invertido.') + '</small></div>' +
-      '<div class="card stack" style="margin-top:12px"><div class="totbox"><div><span>Si vendes todo el stock a tus precios</span><b>≈ ' + money(potencial) + '</b></div><div><span>Ganancia posible en stock</span><b>≈ ' + money(potencial - stockCosto) + '</b></div></div><small style="color:var(--muted)">Usa el precio del decant de 10 ml (o 5 ml) por ml. No incluye insumos.</small></div>' : '<div class="card empty" style="margin-top:14px"><b>Aún no hay compras</b>Registra tus compras de perfumes para ver cuánto has invertido y cómo rotan.</div>') +
+    (ps.length ? '<div class="kpis">' + kp('Stock al costo', money(stockCosto), 'lo que tienes en frascos') + kp('Si vendes todo', '≈ ' + money(potencial), 'a tus precios de decant') + '</div>' +
+      '<div class="card stack" style="margin-top:12px"><div class="totbox"><div><span>Ganancia posible en stock</span><b>≈ ' + money(potencial - stockCosto) + '</b></div></div><small style="color:var(--muted)">Usa el precio del decant de 10 ml (o 5 ml) por ml. No incluye insumos.</small></div>' : '<div class="card empty" style="margin-top:14px"><b>Aún no hay compras</b>Registra tus compras de perfumes para ver cuánto has invertido y cómo rotan.</div>') +
     bloque('No se mueven', muertos.map(r => fila(r, ' · sin ventas en 60 días')), 'Todos tus perfumes con stock tuvieron ventas en los últimos 60 días.') +
     (muertos.length ? '<small style="color:var(--muted);display:block;margin-top:6px">Tienes ' + money(sum(muertos, r => r.s.valor)) + ' parado en estos perfumes. Ofrécelos en tu promo, ponles una etiqueta en la página o hazles una oferta.</small>' : '') +
     bloque('Rotan rápido', rapidos.map(r => fila(r, ' · te alcanza para ' + Math.max(1, Math.round(r.dias)) + (Math.round(r.dias) === 1 ? ' día' : ' días'))), 'Ningún perfume se agota en menos de 30 días con tu ritmo de ventas.') +
@@ -4120,7 +4110,8 @@ VIEWS.combos = function () {
       (niv.length ? '<h2 class="sec">Tus combos actuales</h2><div class="stack">' + niv.map(t => cbCard(cbCalc(b, num(t.min), num(t.muestras)), t.min + ' decants → ' + t.muestras + (num(t.muestras) === 1 ? ' Sorpresa gratis' : ' Sorpresas gratis'))).join('') + '</div>' : '<div class="card empty"><b>No tienes combos activos</b>Créalos en Catálogo → Promo.</div>') +
       '<h2 class="sec">Probar otro combo</h2><div class="card stack"><div class="g2"><label class="fld"><span>Decants de 10 ml</span><input data-cb="n" type="number" min="1" step="1" inputmode="numeric" value="' + esc(f.n) + '"></label><label class="fld"><span>Sorpresas gratis</span><input data-cb="m" type="number" min="0" step="1" inputmode="numeric" value="' + esc(f.m) + '"></label></div><div id="cb-out">' + cbProbarHTML(b) + '</div></div>'
       : '<div class="card empty" style="margin-top:12px"><b>Faltan datos</b>Para calcular necesito perfumes con precio de 10 ml y costo cargado' + (f.cat ? ' en esta categoría' : '') + '. Registra tus compras o el costo en el perfume.</div>') +
-    '<h2 class="sec">Lo que regalaste este mes</h2><div class="card stack">' + (rg.n ? '<div class="totbox"><div><span>Sorpresas regaladas</span><b>' + rg.n + '</b></div><div><span>Costo de los regalos</span><b>' + money(rg.costo) + '</b></div><div><span>De tus ventas</span><b>' + (rg.venta > 0 ? (rg.costo / rg.venta * 100).toFixed(1) + ' %' : '—') + '</b></div></div>' : '<div style="color:var(--muted)">Aún no has regalado Decants Sorpresa este mes.</div>') + '</div>';
+    '<h2 class="sec">Lo que regalaste este mes</h2><div class="card stack">' + (rg.n ? '<div class="totbox"><div><span>Sorpresas regaladas</span><b>' + rg.n + '</b></div><div><span>Costo de los regalos</span><b>' + money(rg.costo) + '</b></div><div><span>De tus ventas</span><b>' + (rg.venta > 0 ? (rg.costo / rg.venta * 100).toFixed(1) + ' %' : '—') + '</b></div></div>' : '<div style="color:var(--muted)">Aún no has regalado Decants Sorpresa este mes.</div>') + '</div>' +
+    (C().descuentos ? '' : '<button class="btn ghost small" type="button" data-act="goTab" data-k="cupones" style="margin-top:16px">Descuentos y referidos (desactivado)</button>');
 };
 function cbInput(el) {
   const k = el.dataset.cb; S.cb[k] = el.value; const b = cbBase(), o = $('#cb-out'); if (o && b) o.innerHTML = cbProbarHTML(b);
@@ -5610,6 +5601,7 @@ const ACT = {
   tab: el => goTab(el.dataset.k),
   invG: el => { S.invG = el.dataset.k; S.qInv = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
   openCompraDatos, saveCompraDatos,
+  finVer: el => { S.tab = el.dataset.k; render(); },
   compraVer: el => { S.compraVer = el.dataset.k; render(); },
   ventaVer: el => { S.ventaVer = el.dataset.k; render(); },
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
