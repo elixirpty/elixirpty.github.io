@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T20:27:27Z",
+"actualizado": "2026-12-26T20:40:39Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -54,7 +54,7 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-016","sku":"ELX-MAI-016","marca":"Maison Alhambra","modelo":"Vibe","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-016-1e5930db.webp"},
 {"id":"PF-008","sku":"ELX-PAC-008","marca":"Paco Rabanne","modelo":"1 Million Black","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"inm":1,"mes":1,"foto":"fotos/PF-008-52c6cb20.webp"},
 {"id":"PF-019","sku":"ELX-PAC-019","marca":"Paco Rabanne","modelo":"1 Million Royal","conc":"Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":8,"10":15},"inm":1,"foto":"fotos/PF-019-188182a6.webp"},
-{"id":"PF-017","sku":"ELX-PAC-017","marca":"Paco Rabanne","modelo":"Victory","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":7,"10":12},"foto":"fotos/PF-017-f8a87712.webp"},
+{"id":"PF-017","sku":"ELX-PAC-017","marca":"Paco Rabanne","modelo":"Invictus Victory","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":7,"10":12},"foto":"fotos/PF-017-f8a87712.webp"},
 {"id":"PF-031","sku":"ELX-RAS-031","marca":"Rasasi","modelo":"Hawas Black","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-031-542237af.webp"},
 {"id":"PF-042","sku":"ELX-RAS-042","marca":"Rasasi","modelo":"Hawas Diva","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"inm":1,"foto":"fotos/PF-042-45a322c2.webp"},
 {"id":"PF-022","sku":"ELX-RAS-022","marca":"Rasasi","modelo":"Hawas Elixir","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-022-25cae7ab.webp"},

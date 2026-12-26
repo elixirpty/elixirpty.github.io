@@ -775,7 +775,11 @@ const perfumeById = id => id === 'REG' ? REG : S.perfumes.find(p => p.id === id)
 const mlFrasco = p => num(p && p.ml) || 100;
 const mlReal = (p, ml) => num(ml) === 100 ? mlFrasco(p) : num(ml);
 const presName = (pid, ml) => pid === 'REG' ? 'Sin perfume indicado' : num(ml) === 100 ? 'Frasco completo ' + mlFrasco(perfumeById(pid)) + ' ml' : (PRES[ml] || ml + ' ml');
-const nombreP = p => p ? (p.marca + ' ' + p.modelo).trim() : '(perfume eliminado)';
+const nomBase = p => (p.marca + ' ' + p.modelo).trim();
+/* Mismo nombre con distinta concentración (Versace Eros EDP y EDT): se escribe también la concentración para no confundirlos */
+const esDoble = o => { const l = S.perfumes.filter(x => norm(x.marca) === norm(o.marca) && norm(x.modelo) === norm(o.modelo)); return l.some(x => norm(x.conc) !== norm(l[0].conc)); };
+const mismaConc = (a, b) => !a.conc || !b.conc || norm(a.conc) === norm(b.conc) || !esDoble(a);
+const nombreP = p => p ? nomBase(p) + (S.perfumes.some(x => x.id !== p.id && x.modelo === p.modelo && x.marca === p.marca && x.conc !== p.conc) ? ' ' + (p.conc || '') : '') : '(perfume eliminado)';
 
 /* ================= Cálculos ================= */
 function derive() {
@@ -986,7 +990,7 @@ function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' +
 function fotoSrc(p) { return (p && (p.fotoUrl || (typeof BASE_FOTOS !== 'undefined' && BASE_FOTOS[p.id]))) || ''; }
 // En el panel los perfumes van recortados sobre fondo blanco (img/inventario/PF-xxx.webp, 360×480); el fondo negro con vetas doradas es solo para la página web.
 // Si un perfume no está en esta lista se usa la foto que se subió desde el panel.
-const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 078 082'.split(' ').map(n => 'PF-' + n));
+const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 078 079 080 082'.split(' ').map(n => 'PF-' + n));
 function fotoVista(p) { return p && FOTO_BLANCA.has(p.id) ? '/img/inventario/' + p.id + '.webp?v=1' : fotoSrc(p); }
 function thumb(p, big, raw) { const src = raw ? fotoSrc(p) : fotoVista(p); return '<span class="thumb' + (big ? ' big' : '') + '">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : ic('vial')) + '</span>'; }
 const uid = pre => pre + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -1919,7 +1923,7 @@ function parseWA(text) {
     const m = /^\d+\)\s*(.+?)\s+-\s+(Decant 5 ml|Decant 10 ml|Frasco completo \d+ ml)\s+x(\d+)\s+-\s+\$?\s*([\d.,]+)(?:\s*\(C[oó]d\.?\s*([A-Za-z0-9._-]+)\))?/i.exec(l);
     if (m) {
       const nm = norm(m[1]), ml = /^Frasco/i.test(m[2]) ? 100 : (/^Decant 5 /i.test(m[2]) ? 5 : 10), qty = +m[3], tot = num(m[4]);
-      const p = (m[5] && S.perfumes.find(x => x.sku && x.sku.toLowerCase() === m[5].toLowerCase())) || S.perfumes.find(x => norm(nombreP(x)) === nm) || S.perfumes.find(x => nm.includes(norm(x.modelo)) && nm.includes(norm(x.marca)));
+      const p = (m[5] && S.perfumes.find(x => x.sku && x.sku.toLowerCase() === m[5].toLowerCase())) || S.perfumes.find(x => norm(nomBase(x) + ' ' + (x.conc || '')) === nm) || S.perfumes.filter(x => norm(nomBase(x)) === nm).sort((a, b) => (b.publicar === true) - (a.publicar === true))[0] || S.perfumes.find(x => nm.includes(norm(x.modelo)) && nm.includes(norm(x.marca)));
       if (p) out.items.push({ perfumeId:p.id, ml, qty, precio:r2(tot / Math.max(1, qty)) }); else out.faltan.push(m[1]);
     }
     const g = /^Promo Elixir Packs?(?:\s*-\s*[^:]+)?:\s*(\d+)/i.exec(l); if (g) out.muestras += +g[1];
@@ -2192,7 +2196,7 @@ async function savePromos() {
 /* ---------------- Ingresar perfume al inventario (perfume nuevo o compra de uno que ya tienes) ---------------- */
 const PAISES = ['Emiratos Árabes Unidos', 'Arabia Saudita', 'Francia', 'Italia', 'España', 'Estados Unidos', 'Reino Unido', 'Alemania', 'Qatar', 'Kuwait', 'Brasil', 'Argentina', 'México', 'Colombia'];
 const CONCS = ['Eau de Toilette', 'Eau de Parfum', 'Parfum', 'Extrait', 'Elixir', 'Cologne'];
-const buscarPerfume = (marca, modelo) => (norm(marca) && norm(modelo)) ? S.perfumes.find(p => norm(nombreP(p)) === norm(marca + ' ' + modelo)) || null : null;
+const buscarPerfume = (marca, modelo) => { if (!norm(marca) || !norm(modelo)) return null; const l = S.perfumes.filter(p => norm(nomBase(p)) === norm(marca + ' ' + modelo)); if (l.length < 2) return l[0] || null; const c = $('#ig-conc'); return l.find(p => c && norm(p.conc) === norm(c.value)) || l[0]; };
 function openIngreso() {
   FORM = { kind:'ingreso', matchId:'' };
   const uniq = f => [...new Set(S.perfumes.map(p => String(p[f] || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -2800,7 +2804,7 @@ const provById = id => S.proveedores.find(p => p.id === id);
 const ofertasDe = id => S.ofertas.filter(o => o.provId === id);
 const nombreO = o => (o.marca + ' ' + o.modelo).trim();
 const mlO = o => num(o.ml) || 100;
-const keyO = o => norm(o.marca) + '|' + norm(o.modelo) + '|' + mlO(o);
+const keyO = o => norm(o.marca) + '|' + norm(o.modelo) + '|' + mlO(o) + (o.conc && esDoble(o) ? '|' + norm(o.conc) : '');
 /* Orden de precios: Diseñador → Árabe → Nicho; dentro, Hombre → Mujer → Unisex; y de la A a la Z por marca y modelo */
 const TIPO_ORD = ['Diseñador', 'Árabe', 'Nicho'], GEN_ORD = ['Hombre', 'Mujer', 'Unisex'];
 const rkO = (arr, v) => { const i = arr.indexOf(v); return i < 0 ? arr.length : i; };
@@ -2814,7 +2818,7 @@ function ofertasAgrup(of, from) {
   let ult = '';
   return of.map(o => { const k = grpKey(o.tipo, o.genero), h = k !== ult ? grpHead(k, cnt[k], ' precio', ' precios') : ''; ult = k; return h + ofertaRow(o, from); }).join('');
 }
-const perfumeDeOferta = o => S.perfumes.find(p => norm(p.marca) === norm(o.marca) && norm(p.modelo) === norm(o.modelo));
+const perfumeDeOferta = o => S.perfumes.find(p => norm(p.marca) === norm(o.marca) && norm(p.modelo) === norm(o.modelo) && mismaConc(p, o));
 
 function cambioChip(o) {
   const a = num(o.anterior), n = num(o.precio);
@@ -3134,7 +3138,7 @@ function vendidoMl(pid, dias) {
 }
 // Precios de proveedores para ese perfume (del frasco del mismo tamaño si los hay), del más barato al más caro.
 function candidatos(p) {
-  let of = S.ofertas.filter(o => norm(o.marca) === norm(p.marca) && norm(o.modelo) === norm(p.modelo) && provById(o.provId));
+  let of = S.ofertas.filter(o => norm(o.marca) === norm(p.marca) && norm(o.modelo) === norm(p.modelo) && mismaConc(p, o) && provById(o.provId));
   const mf = mlFrasco(p), igual = of.filter(o => mlO(o) === mf); if (igual.length) of = igual;
   of = of.slice().sort((a, b) => num(a.precio) / mlO(a) - num(b.precio) / mlO(b));
   if (!of.length && p.proveedor && num(p.costoRef) > 0) { const pv = S.proveedores.find(x => norm(x.nombre) === norm(p.proveedor)); if (pv) of = [{ id:'', provId:pv.id, precio:num(p.costoRef), ml:mf }]; }
@@ -4630,7 +4634,7 @@ function pedPicker() {
    3) El proveedor de un perfume se escoge de la lista de proveedores. */
 
 /* ---- 1) del proveedor al catálogo ---- */
-const mismoPerfume = (a, b) => norm(a.marca) === norm(b.marca) && norm(a.modelo) === norm(b.modelo);
+const mismoPerfume = (a, b) => norm(a.marca) === norm(b.marca) && norm(a.modelo) === norm(b.modelo) && mismaConc(a, b);
 // Entre todos los precios anotados del mismo perfume, el de menor costo por ml.
 function mejorOferta(o) {
   const g = S.ofertas.filter(x => mismoPerfume(x, o));

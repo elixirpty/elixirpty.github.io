@@ -41,6 +41,8 @@ const PERFUMES = CATALOGO.perfumes.map(p => {
   const pr = {}; [5, 10].forEach(k => { if(p.precios && p.precios[k] != null) pr[k] = p.precios[k]; });
   return Object.assign({}, p, { precios: pr, agota: (p.agota || []).filter(k => +k !== 100) });
 }).filter(p => Object.keys(p.precios).length);
+/* Nombre en el carrito y en el pedido: si hay dos con el mismo nombre (Versace Eros EDP y EDT) lleva también la concentración */
+const nomPed = p => p.marca + ' ' + p.modelo + (PERFUMES.some(x => x.id !== p.id && x.marca === p.marca && x.modelo === p.modelo) ? ' ' + p.conc : '');
 const PROMOS = CATALOGO.promos || [];
 /* Combo libre: cuentan todos los decants de 10 ml del pedido, de cualquier categoría. Si algún pack trae categoría, solo cuenta esa. El Decant Sorpresa siempre lo elige la tienda. */
 /* Cada pack puede traer: ml (tamaño del decant que cuenta: 5 o 10), regalo (ml del Decant Sorpresa) e ids (perfumes que participan; sin ids, todos). */
@@ -208,7 +210,7 @@ function buildMessage(st){
   L.push('* Pago: ' + (f.pago || '-'));
   if(ev.tipo === 'cotizar') L.push('* Envío: por confirmar');
   L.push('', '', 'Productos:', '');
-  its.forEach((i, n) => L.push((n + 1) + ') ' + i.p.marca + ' ' + i.p.modelo + ' - ' + nameOf(i.p, i.ml) + ' x' + i.q + ' - ' + money(i.total)));
+  its.forEach((i, n) => L.push((n + 1) + ') ' + nomPed(i.p) + ' - ' + nameOf(i.p, i.ml) + ' x' + i.q + ' - ' + money(i.total)));
   gift(its).list.filter(r => r.n).forEach(r => L.push(r.pack.nombre + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + r.pack.regalo + ' ml (' + (r.pack.cat ? 'perfume ' + CAT_ADJ[r.pack.cat] + ', ' : '') + 'la elige ' + CONFIG.tienda + ')'));
   t.fj.forEach(r => L.push('Promo Elixir Pack - ' + nomFijo(r.c).replace(/^Pack /, '') + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + regDe(r.c) + ' ml (la elige ' + CONFIG.tienda + ')'));
   L.push('');
@@ -656,7 +658,7 @@ function renderCart(){
       + '</div></li>';
   }).join('');
   $('#lines').innerHTML = packLine + sinFijos(its).map(i => {
-    const nm = esc(i.p.marca + ' ' + i.p.modelo);
+    const nm = esc(nomPed(i.p));
     return '<li class="line">'
       + '<p class="ln-name">' + nm + '</p>'
       + '<p class="ln-total">' + money(i.price * i.q) + '</p>'
