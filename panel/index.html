@@ -685,7 +685,7 @@ const MES3 = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oc
 const msPA = ms => new Date(ms - 5 * 3600 * 1000);
 const recibidoMs = o => num(o && o.recibido) || num(o && o.creado) || 0;
 function horaPA(ms) { const d = msPA(ms), h = d.getUTCHours(); return (h % 12 || 12) + ':' + String(d.getUTCMinutes()).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.'); }
-function recibidoTxt(o, conDia) { const ms = recibidoMs(o); if (!ms) return ''; const d = msPA(ms); return (conDia ? DIAS[d.getUTCDay()].slice(0, 3) + ' ' : '') + d.getUTCDate() + ' ' + MES3[d.getUTCMonth()] + ' · ' + horaPA(ms); }
+function recibidoTxt(o, conDia) { const ms = recibidoMs(o); if (!ms) return ''; const d = msPA(ms); if (o.fecha && d.toISOString().slice(0, 10) !== o.fecha) return ''; return (conDia ? DIAS[d.getUTCDay()].slice(0, 3) + ' ' : '') + d.getUTCDate() + ' ' + MES3[d.getUTCMonth()] + ' · ' + horaPA(ms); }
 const cmpLlegada = (a, b) => recibidoMs(a) - recibidoMs(b) || String(a.code || a.id).localeCompare(String(b.code || b.id));
 // N.º de llegada: cada día empieza en 1 (por la fecha en que llegó el pedido) y no cambia aunque otros pedidos se entreguen o se cancelen
 const numDia = o => S.pedidos.filter(x => (x.fecha || '') === (o.fecha || '') && cmpLlegada(x, o) < 0).length + 1;
@@ -1237,7 +1237,7 @@ function resumenItems(o) {
   return t.length > 2 ? t.slice(0, 2).join(', ') + ' +' + (t.length - 2) : t.join(', ');
 }
 function orderRow(o) {
-  const ent = o.fechaEntrega ? 'Entrega ' + fmtDShort(o.fechaEntrega) + (o.horaEntrega ? ' ' + fmtHora(o.horaEntrega) : '') : 'Sin fecha de entrega';
+  const ya = o.estado === 'Entregado', ent = o.fechaEntrega ? (ya ? 'Entregado el ' : 'Entrega ') + fmtD(o.fechaEntrega) + (o.horaEntrega ? ' ' + fmtHora(o.horaEntrega) : '') : ya ? 'Entregado, sin fecha anotada' : o.estado === 'Cancelado' ? '' : 'Entrega pendiente';
   const ini = esc((o.nombre || '?').trim().charAt(0).toUpperCase()), llegada = recibidoTxt(o), n = numDia(o);
   return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(o.id) + '">' +
     '<span class="avatar">' + ini + '</span>' +
@@ -1660,7 +1660,7 @@ function openOrder(id) {
   const mu = (o.muestras || []).map(m => `<div class="row" style="grid-template-columns:1fr auto;padding:10px 12px"><span><div class="t">Muestra sorpresa ${mlMu(m)} ml · ${esc(nombreP(perfumeById(m.perfumeId)))}</div><div class="s">${esc((muestrasPorPack([m], o.items)[0] || {}).nombre || 'Promo Elixir Packs')} × ${num(m.qty)}</div></span><span class="amt">Gratis</span></div>`).join('');
   const T = waTemplates(o);
   const nCola = { i:numDia(o), n:totDia(o) };
-  const dl = [['Entrega', o.entrega], o.entrega === 'Domicilio' && o.sector ? ['Sector', sectorTxt(o) + (o.zona ? ' · ' + o.zona : '')] : null, o.entrega === 'Domicilio' ? ['Dirección', o.dir || '—'] : null, ['Fecha', o.fechaEntrega ? `${diaDe(o.fechaEntrega)} ${fmtD(o.fechaEntrega)}` : '—'], ['Hora', fmtHora(o.horaEntrega)], ['Pago', o.pago || '—'], ['Canal', o.canal || '—'], o.cupon ? ['Código', o.cupon] : null, ['Registrado', fmtD(o.fecha)], o.notas ? ['Notas', o.notas] : null].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
+  const dl = [['Fecha del pedido', o.fecha ? `${diaDe(o.fecha)} ${fmtD(o.fecha)}` : '—'], ['Entrega', o.entrega], o.entrega === 'Domicilio' && o.sector ? ['Sector', sectorTxt(o) + (o.zona ? ' · ' + o.zona : '')] : null, o.entrega === 'Domicilio' ? ['Dirección', o.dir || '—'] : null, ['Fecha de entrega', o.fechaEntrega ? `${diaDe(o.fechaEntrega)} ${fmtD(o.fechaEntrega)}` : o.estado === 'Entregado' ? 'Sin anotar' : 'Pendiente'], ['Hora', fmtHora(o.horaEntrega)], ['Pago', o.pago || '—'], ['Canal', o.canal || '—'], o.cupon ? ['Código', o.cupon] : null, o.notas ? ['Notas', o.notas] : null].filter(Boolean).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
   let acc = '';
   if (o.estado === 'Nuevo') acc += `<button class="btn" type="button" data-act="setEstado" data-id="${esc(o.id)}" data-v="Confirmado">${ic('check')}Confirmar pedido</button>`;
   if (o.estado === 'Confirmado' && saldo > 0.004) acc += `<button class="btn" type="button" data-act="entregadoCobrado" data-id="${esc(o.id)}">${ic('check')}Entregado y cobrado (${money(saldo)})</button>`;
@@ -1726,6 +1726,26 @@ function buildOrder(d) {
   const o = { id:d.id || d.code, code:d.code, fecha:d.fecha, canal:d.canal, nombre:d.nombre.trim(), apellido:String(d.apellido || '').trim(), nacimiento:/^\d{4}-\d{2}-\d{2}$/.test(d.nacimiento || '') ? d.nacimiento : '', correo:String(d.correo || '').trim(), provincia:String(d.provincia || '').trim(), fuente:String(d.fuente || '').trim(), referido:String(d.referido || '').trim(), tel:d.tel.trim(), entrega:d.entrega, dir:d.entrega === 'Domicilio' ? d.dir.trim() : '', sector:d.entrega === 'Domicilio' && d.sector ? (d.sector === SECTOR_OTRO ? 'Otro' : d.sector) : '', zona:d.entrega === 'Domicilio' && zonaDeSector(d.sector) ? zonaDeSector(d.sector).nombre : '', fechaEntrega:d.fechaEntrega, horaEntrega:d.horaEntrega, pago:d.pago, estado:d.estado, pagado:r2(num(d.pagado)), cobro:isISO(d.cobro) ? d.cobro : '', items, muestras:Object.values(mm), envio:r2(num(d.envio)), descuento:desc, cupon:cpn ? cupon : '', notas:d.notas.trim() };
   return Object.assign(o, calcOrder(o));
 }
+/* ---- Fecha en día / mes / año (tres listas), para no depender del formato del navegador ---- */
+function fechaSel(k, iso, vacia) {
+  const v = isISO(iso) ? iso : '', y0 = +todayISO().slice(0, 4), ys = [y0 - 1, y0, y0 + 1]; if (v && !ys.includes(+v.slice(0, 4))) ys.unshift(+v.slice(0, 4));
+  const s = (parte, lbl, ops) => '<select data-f="fsel" data-k="' + k + '" data-p="' + parte + '" aria-label="' + lbl + '">' + (vacia ? opt('', lbl, !v) : '') + ops + '</select>';
+  return '<div class="g3" style="grid-template-columns:.8fr 1.4fr 1fr;gap:8px" data-fsel="' + k + '">' + s('d', 'Día', Array.from({ length:31 }, (_, i) => opt(i + 1, i + 1, v && +v.slice(8) === i + 1)).join('')) +
+    s('m', 'Mes', MESES.map((m, i) => opt(i + 1, m, v && +v.slice(5, 7) === i + 1)).join('')) + s('y', 'Año', ys.map(y => opt(y, y, v && +v.slice(0, 4) === y)).join('')) + '</div>';
+}
+function fechaCambio(el, d) {
+  const g = k => el.closest('[data-fsel]').querySelector('[data-p="' + k + '"]'), D3 = g('d'), M3 = g('m'), Y3 = g('y'), h = todayISO(), k = el.dataset.k;
+  if (!el.value) { D3.value = M3.value = Y3.value = ''; d[k] = ''; return; }   // en blanco una = en blanco toda la fecha
+  if (!Y3.value) Y3.value = +h.slice(0, 4); if (!M3.value) M3.value = +h.slice(5, 7); if (!D3.value) D3.value = +h.slice(8);
+  D3.value = Math.min(+D3.value, new Date(Date.UTC(+Y3.value, +M3.value, 0)).getUTCDate());   // 31 de febrero → 28
+  d[k] = Y3.value + '-' + String(M3.value).padStart(2, '0') + '-' + String(D3.value).padStart(2, '0');
+}
+/* La fecha de entrega queda en blanco hasta entregar: al marcar Entregado se anota la de hoy (o se respeta la que ella puso, si ya pasó) */
+function entregaPatch(o, estado) {
+  const h = todayISO();
+  if (estado === 'Entregado') return isISO(o.fechaEntrega) && o.fechaEntrega <= h ? { estado } : { estado, fechaEntrega:h, horaEntrega:'', entregaAuto:true };
+  return o.estado === 'Entregado' && o.entregaAuto ? { estado, fechaEntrega:'', entregaAuto:false } : { estado };
+}
 function orderFormHTML(d, edit) {
   const cfg = C(), pagos = cfg.pagos.includes(d.pago) || !d.pago ? cfg.pagos : cfg.pagos.concat([d.pago]), canales = cfg.canales.includes(d.canal) ? cfg.canales : cfg.canales.concat([d.canal]);
   return `<div class="form">${errBox()}
@@ -1738,10 +1758,12 @@ function orderFormHTML(d, edit) {
   <details class="fold" id="of-cli-more"${d.correo || d.fuente ? ' open' : ''}><summary>Más datos del cliente ${ic('clip')}</summary><div class="stack"><label class="fld"><span>Provincia</span><select id="of-prov" data-f="provincia">${PROVINCIAS.map(x => opt(x, x, x === (d.provincia || PROVINCIAS[0]))).join('')}</select></label><label class="fld"><span>Correo</span><input id="of-correo" data-f="correo" type="email" inputmode="email" value="${esc(d.correo || '')}" autocomplete="off"></label><label class="fld"><span>Canal de captación</span><select id="of-fuente" data-f="fuente">${opt('', 'Sin definir', !d.fuente)}${(FUENTES.includes(d.fuente) || !d.fuente ? FUENTES : FUENTES.concat([d.fuente])).map(x => opt(x, x, x === d.fuente)).join('')}</select></label><label class="fld"><span>Referido por</span><input id="of-ref" data-f="referido" value="${esc(d.referido || '')}" placeholder="Quién nos recomendó" autocomplete="off"></label></div></details>
   <div class="g2"><label class="fld"><span>Canal</span><select id="of-canal" data-f="canal">${canales.map(c => opt(c, c, c === d.canal)).join('')}</select></label><label class="fld"><span>Código</span><input id="of-code" data-f="code" value="${esc(d.code)}" autocomplete="off"></label></div>
   ${edit ? '' : `<label class="fld"><span>Tipo de pedido</span><select id="of-tipo" data-f="tipo">${opt('', 'Automático', !d._tipo)}${Object.keys(TIPOS_PED).map(k => opt(k, TIPOS_PED[k] + ' (' + k + ')', k === d._tipo)).join('')}</select></label>`}
+  <div class="fld" role="group" aria-label="Fecha del pedido"><span>Fecha del pedido</span>${fechaSel('fecha', d.fecha || todayISO(), false)}</div>
   <h3>Entrega y pago</h3>
   <div class="g2"><label class="fld"><span>Entrega</span><select id="of-entrega" data-f="entrega">${opt('Domicilio', 'Domicilio', d.entrega === 'Domicilio')}${opt('Retiro', 'Retiro', d.entrega === 'Retiro')}</select></label><label class="fld"><span>Pago</span><select id="of-pago" data-f="pago">${opt('', 'Por definir', !d.pago)}${pagos.map(c => opt(c, c, c === d.pago)).join('')}</select></label></div>
   <label class="fld" id="of-sectorbox"${d.entrega === 'Domicilio' ? '' : ' hidden'}><span>Sector o destino (el interior pone el precio)</span><select id="of-sector" data-f="sector">${sectorOpts(d)}</select></label>
-  <div class="g2"><label class="fld"><span>Fecha de entrega</span><input id="of-fecha" data-f="fechaEntrega" type="date" value="${esc(d.fechaEntrega)}"></label><label class="fld"><span>Hora</span><input id="of-hora" data-f="horaEntrega" type="time" value="${esc(d.horaEntrega)}"></label></div>
+  <div class="fld" role="group" aria-label="Fecha de entrega"><span>Fecha de entrega</span>${fechaSel('fechaEntrega', d.fechaEntrega, true)}<small style="color:var(--muted)">Déjala en blanco: se llena sola el día que marques el pedido como entregado.</small></div>
+  <label class="fld"><span>Hora de entrega (opcional)</span><input id="of-hora" data-f="horaEntrega" type="time" value="${esc(d.horaEntrega)}"></label>
   <h3>Agregar un pack</h3><div class="stack">${[...new Set(PACKS_PED.map(k => k.g))].map(g => { const l = PACKS_PED.filter(k => k.g === g); return `<div><small style="color:var(--muted)">${esc(g)} · 3 decants de ${l[0].ml} ml</small><div class="pkbtns">${l.map(k => `<button class="btn line small" type="button" data-act="addPackPed" data-k="${k.id}" aria-label="Agregar ${esc(packNom(k.id))}, ${money(k.precio)}"${k.ps.every(perfumeById) ? '' : ' disabled'}><span>${esc(k.nombre.replace('Pack ', ''))}</span><b>$${k.precio}</b></button>`).join('')}</div></div>`; }).join('')}</div>
   <h3>Productos</h3><div id="of-lines" class="stack"></div>
   <button class="btn line small" type="button" data-act="addLine" style="align-self:flex-start">${ic('plus')}Agregar perfume suelto</button>
@@ -1865,10 +1887,11 @@ async function saveOrder() {
     o.id = o.code;
   }
   const prev = viejo;
+  if (prev && prev.entregaAuto && prev.fechaEntrega === o.fechaEntrega) o.entregaAuto = true;
   if (o.cupon && (!prev || prev.cupon !== o.cupon)) { const v = cuponValidar(o.cupon, Object.assign({}, d, { id:viejo ? viejo.id : '' }), o.subtotal); if (!v.ok) return showErr(v.msg, 'of-cupon'); }
   if (prev && prev.creado) o.creado = prev.creado; else o.creado = Date.now();
   if (!prev) o.recibido = o.creado;   // pedido anotado a mano: llega cuando se anota
-  if (prev) ['origen', 'visto', 'avisoConf', 'avisoVia', 'avisoT', 'avisoDuda', 'msgsEnv', 'msgKey', 'recibido', 'chatId', 'cid'].forEach(k => { if (prev[k] !== undefined) o[k] = prev[k]; });   // marcas del chatbot y de los avisos no se pierden al editar
+  if (prev) ['origen', 'visto', 'avisoConf', 'avisoVia', 'avisoT', 'avisoDuda', 'msgsEnv', 'msgKey', 'recibido', 'chatId', 'cid', 'cobroRecordado', 'resenaPedida'].forEach(k => { if (prev[k] !== undefined) o[k] = prev[k]; });   // marcas del chatbot y de los avisos no se pierden al editar
   const elegido = d._cid || (prev && norm(nomC(prev)) === norm(nomC(o)) ? prev.clienteId : '');
   const cid = elegido && S.clientes.some(c => c.id === elegido) ? elegido : clienteIdDe(o); if (cid) o.clienteId = cid;
   const mueve = viejo && viejo.id !== o.id;
@@ -3536,7 +3559,7 @@ VIEWS.entregas = function () {
 Object.assign(ACT_NEG, {
   entF: el => { S.entF = el.dataset.k; render(); },
   entConfirmar: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (o) await saveDoc('pedidos', Object.assign({}, o, { confirmadoEntrega:todayISO() })); },
-  entEntregado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, { estado:'Entregado' })); toast('Pedido entregado'); },
+  entEntregado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, entregaPatch(o, 'Entregado'))); toast('Pedido entregado'); },
   entRuta: () => {
     const all = entPend(), tab = ENT_TABS.some(t => t[0] === S.entF) ? S.entF : 'hoy', l = all.filter(o => entGrupo(o) === tab).sort(cmpHora);
     copiar(entRutaTexto(l, ENT_TABS.find(t => t[0] === tab)[1] + ' · ' + fmtD(todayISO())), 'Ruta copiada');
@@ -5352,13 +5375,13 @@ const ACT = {
     const id = el.dataset.id, v = el.dataset.v, prev = S.pedidos.find(x => x.id === id);
     const auto = v === 'Confirmado' && prev && prev.estado === 'Nuevo' && !prev.avisoConf && !WS_ENVIANDO[id] && autoAvisoOn() && (waPhone(prev.tel) || prev.cid || prev.chatId != null);
     if (auto) WS_ENVIANDO[id] = true;
-    await patchOrder(id, { estado:v }); toast('Pedido ' + v.toLowerCase());
+    await patchOrder(id, entregaPatch(prev || {}, v)); toast('Pedido ' + v.toLowerCase());
     if (v === 'Confirmado' || v === 'Entregado') await webFicha(id);
     if (auto) wsAvisoTras(id);   // sale solo; el resultado aparece en el pedido
   },
   askCancel: () => { const b = $('#cancel-box'); if (b) b.hidden = !b.hidden; },
   askDel: () => { const b = $('#del-box'); if (b) b.hidden = !b.hidden; },
-  entregadoCobrado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, { estado:'Entregado', pagado:r2(num(o.total)) }); toast('Entregado y cobrado'); await webFicha(o.id); },
+  entregadoCobrado: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, Object.assign(entregaPatch(o, 'Entregado'), { pagado:r2(num(o.total)) })); toast('Entregado y cobrado'); await webFicha(o.id); },
   avisoEnviado: el => { const id = el.dataset.id; setTimeout(async () => { const o = S.pedidos.find(x => x.id === id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, { avisoConf:true })); const b = $('#conf-box'); if (b) b.innerHTML = '<b>Confirmación enviada.</b> Quedó marcado en el pedido.'; }, 500); },   // el enlace abre WhatsApp; se marca un instante después para no interrumpirlo
   avisoListo: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await saveDoc('pedidos', Object.assign({}, o, { avisoConf:true })); const b = $('#conf-box'); if (b) b.remove(); },
   pagarTodo: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (!o) return; await patchOrder(o.id, { pagado:r2(num(o.total)) }); toast('Pago registrado'); },
@@ -5499,7 +5522,8 @@ document.addEventListener('change', e => {
   if (negInput(el, 'change')) return;
   if (FORM.kind === 'order') {
     const d = FORM.d, row = el.closest('.oline'), it = row ? d.items[+row.dataset.i] : null;
-    if (f === 'cobro' || f === 'canal' || f === 'pago' || f === 'provincia' || f === 'fuente') d[f] = el.value;
+    if (f === 'fsel') fechaCambio(el, d);
+    else if (f === 'cobro' || f === 'canal' || f === 'pago' || f === 'provincia' || f === 'fuente') d[f] = el.value;
     else if (f === 'tipo') { d._tipo = el.value; d._codeMan = false; updateTotals(); }
     else if (f === 'entrega') { d.entrega = el.value; $('#of-sectorbox').hidden = el.value !== 'Domicilio'; envSector(d); updateTotals(); }
     else if (f === 'l-perfume' && it) { it.perfumeId = el.value; const p = perfumeById(it.perfumeId), pr = num(p && p.precios && p.precios[it.ml]); if (pr) it.precio = pr; renderLines(); updateTotals(); }
