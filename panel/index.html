@@ -1229,7 +1229,7 @@ function cobroGrupos() {
 }
 function quincenaCard(ir) {
   const g = cobroGrupos(); if (!g.length) return '';
-  return '<h2 class="sec">Cobros por quincena</h2><div class="card stack"><div class="totbox">' + g.map(x => '<div' + (x.k === '0' ? ' style="color:var(--bad)"' : '') + '><span>' + esc(x.lbl) + ' · ' + x.os.length + (x.os.length === 1 ? ' pedido' : ' pedidos') + '</span><b>' + money(x.tot) + '</b></div>').join('') + '</div>' +
+  return '<h2 class="sec">Cobros por quincena</h2><div class="card stack"><div class="totbox">' + g.map(x => '<div' + (x.k <= todayISO() ? ' style="color:var(--bad)"' : '') + '><span>' + esc(x.lbl) + ' · ' + x.os.length + (x.os.length === 1 ? ' pedido' : ' pedidos') + '</span><b>' + money(x.tot) + '</b></div>').join('') + '</div>' +
     (ir ? '<button class="btn line small" type="button" data-act="goTab" data-k="cobros">Ver a quién cobrarle</button>' : '') + '</div>';
 }
 function resumenItems(o) {
@@ -1269,7 +1269,7 @@ function alertas() {
   if (sinPrecio.length) a.push({ bad:true, text:sinPrecio.length + ' perfume(s) publicado(s) sin precio de decant no saldrán en la página.', act:'goTab', k:'catalogo' });
   return a;
 }
-/* ---- Alertas de Inicio: los pendientes (página, entregas, cobros) siguen hasta resolverse; los avisos se ocultan al leerlos y vuelven solo si cambian ---- */
+/* ---- Alertas de Inicio: página, entregas y cobros no se repiten aquí porque ya salen arriba (botón Página, Por atender y Cobros por quincena); los avisos se ocultan al leerlos y vuelven solo si cambian ---- */
 const esPendiente = a => a.act === 'openSync' || a.k === 'cobros' || a.k === 'entregas';
 function avisoSig(a) {
   if (a.s) return a.s;
@@ -1290,10 +1290,9 @@ function alertaBtn(x, sig, viejo) {
   return sig ? '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">' + b + '<button class="iconbtn" type="button" data-act="ocultarAviso" data-sig="' + esc(sig) + '" aria-label="Ocultar aviso">' + ic('x') + '</button></div>' : b;
 }
 function alertasHTML() {
-  const al = alertas(), pend = al.filter(esPendiente), av = al.filter(a => !esPendiente(a)).map(a => ({ a, s:avisoSig(a) }));
+  const av = alertas().filter(a => !esPendiente(a)).map(a => ({ a, s:avisoSig(a) }));
   const nuevos = av.filter(x => !avisoLeido(x.s)), leidos = av.filter(x => avisoLeido(x.s));
-  return '<h2 class="sec">Pendientes</h2>' + (pend.length ? '<div class="stack">' + pend.map(x => alertaBtn(x)).join('') + '</div>' : '<div class="card empty"><b>Nada pendiente</b>Página, entregas y cobros están al día.</div>') +
-    (nuevos.length ? '<h2 class="sec">Avisos</h2><div class="stack">' + nuevos.map(x => alertaBtn(x.a, x.s)).join('') + (nuevos.length > 1 ? '<button class="btn ghost small" type="button" data-act="ocultarAvisos" style="align-self:flex-start">Ocultar todos</button>' : '') + '</div>' : '') +
+  return (nuevos.length ? '<h2 class="sec">Avisos</h2><div class="stack">' + nuevos.map(x => alertaBtn(x.a, x.s)).join('') + (nuevos.length > 1 ? '<button class="btn ghost small" type="button" data-act="ocultarAvisos" style="align-self:flex-start">Ocultar todos</button>' : '') + '</div>' : '') +
     (leidos.length ? '<div class="stack" style="margin-top:12px"><button class="btn ghost small" type="button" data-act="verOcultos" aria-expanded="' + !!S.verOcultos + '" style="align-self:flex-start">' + (S.verOcultos ? 'Cerrar avisos leídos' : 'Ver avisos leídos (' + leidos.length + ')') + '</button>' + (S.verOcultos ? leidos.map(x => alertaBtn(x.a, '', true)).join('') : '') + '</div>' : '');
 }
 VIEWS.inicio = function () {
