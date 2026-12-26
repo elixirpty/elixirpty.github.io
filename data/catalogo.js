@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T20:49:36Z",
+"actualizado": "2026-12-26T21:03:57Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -38,7 +38,9 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-009","sku":"ELX-JEA-009","marca":"Jean Paul Gaultier","modelo":"Divine Couture","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":10,"10":19},"foto":"fotos/PF-009-5ea302d5.webp"},
 {"id":"PF-011","sku":"ELX-JEA-011","marca":"Jean Paul Gaultier","modelo":"Le Beau Le Parfum","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":125,"precios":{"5":9,"10":17},"inm":1,"foto":"fotos/PF-011-5fa4c511.webp"},
 {"id":"PF-053","sku":"ELX-JEA-053","marca":"Jean Paul Gaultier","modelo":"Le Male Elixir","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":8,"10":15},"foto":"fotos/PF-053-472837d4.webp"},
+{"id":"PF-083","sku":"ELX-LAN-083","marca":"Lanc\u00f4me","modelo":"La Vie Est Belle Intens\u00e9ment","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17}},
 {"id":"PF-044","sku":"ELX-LAN-044","marca":"Lanc\u00f4me","modelo":"La Vie Est Belle L'Elixir","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"foto":"fotos/PF-044-54ecf254.webp"},
+{"id":"PF-084","sku":"ELX-LAN-084","marca":"Lanc\u00f4me","modelo":"La Vie Est Belle Very Cherry","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17}},
 {"id":"PF-037","sku":"ELX-LAT-037","marca":"Lattafa","modelo":"Art of Universe","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-037-5c06ebbf.webp"},
 {"id":"PF-029","sku":"ELX-LAT-029","marca":"Lattafa","modelo":"Asad","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-029-ad8ac2d7.webp"},
 {"id":"PF-050","sku":"ELX-LAT-050","marca":"Lattafa","modelo":"Asad Bourbon","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-050-7c8243f4.webp"},

@@ -990,7 +990,7 @@ function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' +
 function fotoSrc(p) { return (p && (p.fotoUrl || (typeof BASE_FOTOS !== 'undefined' && BASE_FOTOS[p.id]))) || ''; }
 // En el panel los perfumes van recortados sobre fondo blanco (img/inventario/PF-xxx.webp, 360×480); el fondo negro con vetas doradas es solo para la página web.
 // Si un perfume no está en esta lista se usa la foto que se subió desde el panel.
-const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 078 079 080 082 083 084'.split(' ').map(n => 'PF-' + n));
+const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 078 079 080 082 083 084 085 086 087 088 089 090 091 092 093'.split(' ').map(n => 'PF-' + n));
 function fotoVista(p) { return p && FOTO_BLANCA.has(p.id) ? '/img/inventario/' + p.id + '.webp?v=1' : fotoSrc(p); }
 function thumb(p, big, raw) { const src = raw ? fotoSrc(p) : fotoVista(p); return '<span class="thumb' + (big ? ' big' : '') + '">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : ic('vial')) + '</span>'; }
 const uid = pre => pre + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -1390,6 +1390,20 @@ VIEWS.pedidos = function () {
 
 /* ---------- Inventario ---------- */
 const ORDEN_STOCK = { 'Revisar stock':0, 'Agotado':1, 'Por agotarse':2, 'Sin compras':3, 'Disponible':4 };
+/* Frascos sellados vendidos: solo ítems de frasco completo (ml 100) con precio, de pedidos no cancelados. Sin decants, regalías ni promos. */
+function frascosVendidos() {
+  const l = [];
+  S.pedidos.forEach(o => { if (o.estado === 'Cancelado') return; (o.items || []).forEach(i => { if (num(i.ml) === 100 && num(i.precio) > 0) l.push({ o, i }); }); });
+  return l.sort((a, b) => (b.o.fecha || '').localeCompare(a.o.fecha || '') || String(b.o.id).localeCompare(String(a.o.id)));
+}
+function frascosVendidosHTML() {
+  const l = frascosVendidos(), n = sum(l, x => num(x.i.qty) || 1);
+  return '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="sec">Frascos sellados vendidos</h2>' + (n ? '<span class="code">' + n + (n === 1 ? ' frasco' : ' frascos') + ' · ' + money(sum(l, x => num(x.i.precio) * (num(x.i.qty) || 1))) + '</span>' : '') + '</div>' +
+    (l.length ? '<div class="card flat" id="inv-frascos">' + l.map(({ o, i }) => {
+      const p = perfumeById(i.perfumeId), q = num(i.qty) || 1, f = p && fotoVista(p);
+      return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(o.id) + '"><span class="thumb" style="width:42px;height:42px">' + (f ? '<img alt="" src="' + esc(f) + '">' : ic('vial')) + '</span><span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(o.fecha) + ' · ' + esc(nomC(o) || 'Sin nombre') + (q > 1 ? ' · ' + q + ' frascos' : '') + '</div></span><span class="r"><span class="amt">' + money(num(i.precio) * q) + '</span>' + (o.estado !== 'Entregado' ? '<span class="chip info">' + esc(o.estado) + '</span>' : '') + '</span></button>';
+    }).join('') + '</div>' : '<div class="card empty"><b>Aún no vendes frascos sellados</b>Aquí saldrán los perfumes vendidos completos, sin decants ni regalías.</div>');
+}
 VIEWS.inventario = function () {
   const ps = S.perfumes.filter(p => p.estado !== 'INACTIVO');
   const ml = sum(ps, p => Math.max(0, D[p.id].stock)), val = sum(ps, p => D[p.id].valor);
@@ -1406,11 +1420,12 @@ VIEWS.inventario = function () {
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Inventario</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Ingresar perfume</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><small>ML disponibles</small><b>' + Math.round(ml) + '</b><i>en ' + ps.length + ' perfumes</i></div><div class="kpi"><small>Valor al costo</small><b>' + money(val) + '</b><i>del stock actual</i></div><div class="kpi"><small>Con alerta</small><b>' + bajos + '</b><i>agotados o por agotarse</i></div></div>' +
     invAtajos() + '<h2 class="sec">Perfumes</h2>' + (cards ? '<div class="cols">' + cards + '</div>' : '<div class="card empty"><b>Sin perfumes</b>Agrégalos en Catálogo.</div>') +
-    '<h2 class="sec">Últimas compras</h2>' +
-    (compras.length ? '<div class="card flat">' + compras.slice(0, 8).map(c => {
+    frascosVendidosHTML() +
+    '<details class="fold" id="inv-compras" style="margin-top:16px"><summary><span>Compras registradas</span><span class="code">' + compras.length + '</span></summary><div style="padding:0">' +
+    (compras.length ? '<div class="card flat" style="border:0">' + compras.map(c => {
       const p = perfumeById(c.perfumeId), tot = num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros);
       return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span class="thumb" style="width:42px;height:42px">' + (p && fotoVista(p) ? '<img alt="" src="' + esc(fotoVista(p)) + '">' : ic('vial')) + '</span><span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot) + '</span></span></button>';
-    }).join('') + '</div>' : '<div class="card empty"><b>Aún no registras compras</b>Cada compra suma ml al stock y define el costo real por ml.</div>');
+    }).join('') + '</div>' : '<div class="card empty"><b>Aún no registras compras</b>Cada compra suma ml al stock y define el costo real por ml.</div>') + '</div></details>';
 };
 
 /* ---------- Catálogo ---------- */
