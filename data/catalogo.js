@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T21:33:48Z",
+"actualizado": "2026-12-26T22:13:59Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -9,7 +9,7 @@ window.ELIXIR_CATALOGO = {
 "perfumes": [
 {"id":"PF-040","sku":"ELX-AFN-040","marca":"Afnan","modelo":"9AM Dive","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-040-ed1f9771.webp"},
 {"id":"PF-067","sku":"ELX-AFN-067","marca":"Afnan","modelo":"9AM Pour Femme","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9}},
-{"id":"PF-069","sku":"ELX-AFN-069","marca":"Afnan","modelo":"9PM","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7}},
+{"id":"PF-069","sku":"ELX-AFN-069","marca":"Afnan","modelo":"9PM","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1},
 {"id":"PF-026","sku":"ELX-AFN-026","marca":"Afnan","modelo":"9PM Elixir","conc":"Elixir","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-026-91c41167.webp"},
 {"id":"PF-049","sku":"ELX-AFN-049","marca":"Afnan","modelo":"9PM Night Out","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"inm":1,"foto":"fotos/PF-049-fb5b63c3.webp"},
 {"id":"PF-066","sku":"ELX-AFN-066","marca":"Afnan","modelo":"9PM Pour Femme","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9}},
