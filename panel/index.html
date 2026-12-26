@@ -743,7 +743,7 @@ const DEF = {
   catalogoVersion:0, publicadoVersion:0, ultimaSync:'', descuentos:false
 };
 const COLS = ['perfumes', 'pedidos', 'compras', 'gastos', 'ajustes', 'clientes', 'proveedores', 'ofertas', 'insumos', 'espera', 'competencia', 'cupones'];
-const S = { cfg:null, cfgExists:false, perfumes:[], pedidos:[], compras:[], gastos:[], ajustes:[], clientes:[], proveedores:[], ofertas:[], insumos:[], espera:[], competencia:[], cupones:[], qCli:'', qCat:'', acc:null, autOk:'', loaded:{}, tab:'inicio', fPed:'activos', dPed:'todas', qPed:'', periodo:'mes', slow:false, fail:'' };
+const S = { cfg:null, cfgExists:false, perfumes:[], pedidos:[], compras:[], gastos:[], ajustes:[], clientes:[], proveedores:[], ofertas:[], insumos:[], espera:[], competencia:[], cupones:[], qCli:'', qCat:'', acc:null, autOk:'', loaded:{}, tab:'inicio', fPed:'todos', dPed:'todas', qPed:'', periodo:'mes', slow:false, fail:'' };
 let DB = null, ASSETS = null, D = {};
 
 const CATS = ['Diseñador', 'Árabe', 'Nicho'];
@@ -1324,7 +1324,7 @@ VIEWS.inicio = function () {
 };
 
 /* ---------- Pedidos ---------- */
-const FILTROS_PED = [['activos', 'Por atender'], ['confirmados', 'Confirmados'], ['cobrar', 'Por cobrar'], ['entregados', 'Entregados'], ['cancelados', 'Cancelados'], ['todos', 'Todos']];
+const FILTROS_PED = [['todos', 'Todos'], ['activos', 'Por atender'], ['confirmados', 'Confirmados'], ['cobrar', 'Por cobrar'], ['entregados', 'Entregados'], ['cancelados', 'Cancelados']];
 const FECHAS_PED = [['todas', 'Todas'], ['hoy', 'Hoy'], ['7', '7 días'], ['mes', 'Este mes']];
 const enEstado = (o, k) => k === 'activos' ? (o.estado === 'Nuevo' || o.estado === 'Confirmado')
   : k === 'confirmados' ? o.estado === 'Confirmado'
