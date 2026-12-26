@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T22:13:59Z",
+"actualizado": "2026-12-26T23:16:46Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -23,7 +23,7 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-043","sku":"ELX-ARM-043","marca":"Armaf","modelo":"Club de Nuit Precieux","conc":"Elixir","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"foto":"fotos/PF-043-bbf62ee0.webp"},
 {"id":"PF-060","sku":"ELX-ARM-060","marca":"Armaf","modelo":"Club de Nuit Untold","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"foto":"fotos/PF-060-b6eab7b1.webp"},
 {"id":"PF-018","sku":"ELX-ARM-018","marca":"Armaf","modelo":"Odyssey Aqua","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-018-634a1adf.webp"},
-{"id":"PF-020","sku":"ELX-ARM-020","marca":"Armaf","modelo":"Odyssey Homme","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-020-40a2c4ef.webp"},
+{"id":"PF-020","sku":"ELX-ARM-020","marca":"Armaf","modelo":"Odyssey Homme Black","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-020-40a2c4ef.webp"},
 {"id":"PF-023","sku":"ELX-ARM-023","marca":"Armaf","modelo":"Odyssey Mandarin Sky","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-023-4591f5e9.webp"},
 {"id":"PF-007","sku":"ELX-ARF-001","marca":"Armaf","modelo":"Odyssey Mandar\u00edn Sky Elixir","conc":"Elixir","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7}},
 {"id":"PF-056","sku":"ELX-ARM-056","marca":"Armaf","modelo":"Yum Yum","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-056-22cf0f5a.webp"},
