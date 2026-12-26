@@ -223,6 +223,7 @@ button.row:hover{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 .item .stock,.cols>*{min-width:0}
 @media (max-width:400px){.lst-b{gap:1px}}
 .lst b{min-width:54px}
+.comg{border-bottom:1px solid var(--line)}.comg:last-child{border-bottom:0}.comg>summary{list-style:none;cursor:pointer}.comg>summary::-webkit-details-marker{display:none}
 .lsts{display:grid;gap:9px;margin:4px 0 2px}
 .lst{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:12.5px}
 .lst>span:first-child{color:var(--muted);font-weight:600}
@@ -1483,6 +1484,19 @@ VIEWS.ventas = function () {
     '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos);
 };
 /* ---------- Compras ---------- */
+/* Todo lo comprado de cada perfume, aunque ya se haya vendido (completo o por decants), y en qué quedó cada frasco */
+function comprasPorPerfumeHTML(l, tot) {
+  const m = new Map(), EX = existencias();
+  l.forEach(c => { if (!m.has(c.perfumeId)) m.set(c.perfumeId, []); m.get(c.perfumeId).push(c); });
+  const r = [...m].map(([id, cs]) => ({ p:perfumeById(id), cs, n:sum(cs, c => num(c.frascos)), v:sum(cs, tot) })).sort((a, b) => b.n - a.n || cmpN(a.p, b.p));
+  return cabSec('Perfumes comprados', plur(r.length, 'perfume', 'perfumes') + ' · ' + plur(sum(r, x => x.n), 'frasco', 'frascos')) + '<div class="card flat" id="com-perf">' + r.map(x => {
+    const e = x.p && EX[x.p.id], d = x.p && D[x.p.id], ven = d ? num(d.ven[100]) : 0;
+    const est = e ? [ven ? plur(ven, 'vendido completo', 'vendidos completos') : '', e.abiertos ? plur(e.abiertos, 'abierto para decants', 'abiertos para decants') : '', e.sellados ? plur(e.sellados, 'sellado', 'sellados') : '', e.falta ? 'falta comprar ' + e.falta : ''].filter(Boolean).join(' · ') : '';
+    const cab = fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + est + '</div></span><span class="r"><span class="amt">' + plur(x.n, 'comprado', 'comprados') + '</span><span class="code">' + money(x.v) + '</span></span>';
+    return x.cs.length === 1 ? '<button class="row" type="button" data-act="openCompra" data-id="' + esc(x.cs[0].id) + '">' + cab + '</button>'
+      : '<details class="comg"><summary class="row">' + cab + '</summary>' + x.cs.map(c => '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span></span><span><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="code">' + money(tot(c)) + '</span></span></button>').join('') + '</details>';
+  }).join('') + '</div>';
+}
 VIEWS.compras = function () {
   const l = S.compras.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || String(b.id).localeCompare(String(a.id)));
   const tot = c => num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros), mes = todayISO().slice(0, 7), dm = l.filter(c => (c.fecha || '').slice(0, 7) === mes), g = [];
@@ -1490,7 +1504,8 @@ VIEWS.compras = function () {
   const nomMes = k => { if (!/^\d{4}-\d{2}$/.test(k)) return 'Sin fecha'; const t = new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('es-PA', { month:'long', year:'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Compras</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Registrar compra</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Este mes</small><b>' + money(sum(dm, tot)) + '</b><i>' + plur(sum(dm, c => num(c.frascos)), 'frasco', 'frascos') + '</i></div><div class="kpi"><small>En total</small><b>' + money(sum(l, tot)) + '</b><i>' + plur(sum(l, c => num(c.frascos)), 'frasco comprado', 'frascos comprados') + '</i></div></div>' + invAtajos() +
-    (l.length ? g.map(x => cabSec(nomMes(x.k), money(sum(x.l, tot))) + '<div class="card flat">' + x.l.map(c => { const p = perfumeById(c.perfumeId); return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot(c)) + '</span></span></button>'; }).join('') + '</div>').join('')
+    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver compras">' + [['perfume', 'Por perfume'], ['fecha', 'Por fecha']].map(([k, t]) => '<button type="button" data-act="compraVer" data-k="' + k + '" aria-pressed="' + ((S.compraVer || 'perfume') === k) + '">' + t + '</button>').join('') + '</div>' +
+    (l.length && (S.compraVer || 'perfume') === 'perfume' ? comprasPorPerfumeHTML(l, tot) : l.length ? g.map(x => cabSec(nomMes(x.k), money(sum(x.l, tot))) + '<div class="card flat">' + x.l.map(c => { const p = perfumeById(c.perfumeId); return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot(c)) + '</span></span></button>'; }).join('') + '</div>').join('')
       : '<div class="card empty" style="margin-top:14px"><b>Aún no registras compras</b>Cada compra suma frascos al inventario y define tu costo real.</div>');
 };
 /* Lo que hay en realidad de cada perfume: frascos sellados (comprados − vendidos completos − abiertos) y lo que queda en el frasco abierto para decants.
@@ -5531,6 +5546,7 @@ document.addEventListener('keydown', e => {
 const ACT = {
   tab: el => goTab(el.dataset.k),
   invG: el => { S.invG = el.dataset.k; S.qInv = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  compraVer: el => { S.compraVer = el.dataset.k; render(); },
   ventaVer: el => { S.ventaVer = el.dataset.k; render(); },
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
   closeSheet,
