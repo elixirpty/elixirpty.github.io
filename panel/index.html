@@ -901,8 +901,13 @@ function insUsado(i) {
   });
   return u;
 }
+/* Los insumos con los que empezó son inversión inicial de Yoshel y ya perdió la cuenta: no llevan conteo ni avisos.
+   Cada uno empieza a contarse solo (i.cuenta) con su primera reposición; lo de antes queda marcado con «pre» y no suma al stock. */
+const insSinCuenta = i => i.cuenta !== true;
+const insIniTotal = () => sum(S.insumos, i => sum((i.entradas || []).filter(e => insSinCuenta(i) || e.pre), e => num(e.c)));
 function insInfo(i) {
-  const ent = sum(i.entradas || [], e => num(e.n)), usado = insUsado(i), stock = ent - usado, min = num(i.minimo);
+  if (insSinCuenta(i)) return { ent:0, usado:0, stock:0, costo:insCosto(i), tone:'', label:'Inversión inicial', ini:true };
+  const ent = sum((i.entradas || []).filter(e => !e.pre), e => num(e.n)), usado = insUsado(i), stock = ent - usado, min = num(i.minimo);
   return { ent, usado, stock, costo:insCosto(i), tone:stock <= 0 ? 'out' : (stock <= min ? 'low' : ''), label:stock <= 0 ? 'Agotado' : (stock <= min ? 'Por agotarse' : 'Disponible') };
 }
 // Costo de materiales por unidad vendida: si registraste insumos con su costo, sale de ellos; si no, de lo que pusiste en Ajustes.
@@ -3269,17 +3274,18 @@ function usoTxt(i) {
 }
 VIEWS.insumos = function () {
   const l = S.insumos.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)).map(i => ({ i, f:insInfo(i) }));
-  const alertas = l.filter(r => r.f.tone).length;
+  const alertas = l.filter(r => r.f.tone).length, nIni = l.filter(r => r.f.ini).length;
   const desdeInsumos = S.insumos.some(i => insCosto(i) > 0 && (num(i.u2) || num(i.u5) || num(i.u10)));
   const faltan = INS_PRESETS.map((p, k) => ({ p, k })).filter(x => !S.insumos.some(i => norm(i.nombre) === norm(x.p.n)));
   const fila = (lbl, v) => '<div><span>' + lbl + '</span><b>' + money(v) + '</b></div>';
-  return '<div class="pagehead"><div><h1>Insumos</h1><p>Frascos, cajas y stickers. Se descuentan solos con cada pedido.</p></div><button class="btn small" type="button" data-act="newInsumo">' + ic('plus') + 'Insumo</button></div>' +
-    '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><small>Insumos</small><b>' + l.length + '</b><i>registrados</i></div><div class="kpi"><small>Con alerta</small><b>' + alertas + '</b><i>por reponer</i></div><div class="kpi"><small>Material 10 ml</small><b>' + money(costoMat('d10')) + '</b><i>por decant</i></div></div>' +
+  return '<div class="pagehead"><div><h1>Insumos</h1><p>Frascos, cajas y stickers para tus decants.</p></div><button class="btn small" type="button" data-act="newInsumo">' + ic('plus') + 'Insumo</button></div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Inversión inicial</small><b>' + money(insIniTotal()) + '</b><i>puesto por ti</i></div>' + (nIni === l.length ? '' : '<div class="kpi"><small>Con alerta</small><b>' + alertas + '</b><i>por reponer</i></div>') + '<div class="kpi"><small>Material 10 ml</small><b>' + money(costoMat('d10')) + '</b><i>por decant</i></div></div>' +
+    (nIni ? '<div class="note" style="margin-top:12px"><b>' + (nIni === l.length ? 'Tus insumos son' : plur(nIni, 'insumo es', 'insumos son')) + ' inversión inicial tuya.</b> No se cuentan ni dan avisos. Cuando uno se acabe y lo repongas, tócalo y elige “Registrar compra”: desde ahí el panel lleva su cuenta.</div>' : '') +
     '<h2 class="sec">Costo real de materiales</h2>' +
     '<div class="card stack"><div class="totbox">' + fila('Decant Sorpresa 2 ml', costoMat('m2')) + fila('Decant 5 ml', costoMat('d5')) + fila('Decant 10 ml', costoMat('d10')) + fila('Frasco completo (bolsa grande y sticker)', costoMat('frasco')) + fila('Por pedido con decants (bolsita, chocolate…)', costoPorPedido()) + S.insumos.filter(cajaMl).map(i => fila('Caja, por cada 3 decants de ' + cajaMl(i) + ' ml', insCosto(i))).join('') + '</div>' +
     '<small style="color:var(--muted)">' + (desdeInsumos ? 'Calculado con el costo de tus insumos. Este valor ya entra en el margen de cada perfume y en la ganancia de cada pedido.' : 'Todavía se toma de Ajustes. Registra tus insumos con su costo y el panel lo calcula solo.') + '</small></div>' +
     '<h2 class="sec">Tus insumos</h2>' +
-    (l.length ? '<div class="card flat">' + l.map(({ i, f }) => '<button class="row" type="button" data-act="openInsumo" data-id="' + esc(i.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(i.nombre) + '</div><div class="s">Quedan <b>' + nf1(Math.max(0, f.stock)) + '</b>' + (f.costo > 0 ? ' · ' + money(f.costo) + ' c/u' : '') + '</div><div class="s">' + esc(usoTxt(i)) + '</div></span><span class="r"><span class="chip ' + (f.tone === 'out' ? 'bad' : f.tone === 'low' ? 'acc' : 'ok') + '">' + f.label + '</span></span></button>').join('') + '</div>'
+    (l.length ? '<div class="card flat">' + l.map(({ i, f }) => '<button class="row" type="button" data-act="openInsumo" data-id="' + esc(i.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(i.nombre) + '</div><div class="s">' + (f.ini ? '' : 'Quedan <b>' + nf1(Math.max(0, f.stock)) + '</b> · ') + (f.costo > 0 ? money(f.costo) + ' c/u' : 'Sin costo') + '</div><div class="s">' + esc(usoTxt(i)) + '</div></span><span class="r"><span class="chip ' + (f.ini ? '' : f.tone === 'out' ? 'bad' : f.tone === 'low' ? 'acc' : 'ok') + '">' + f.label + '</span></span></button>').join('') + '</div>'
       : '<div class="card empty"><b>Aún no tienes insumos</b>Agrega tus frascos, cajas y stickers para saber cuánto te queda y cuánto te cuesta realmente cada decant.</div>') +
     (faltan.length ? '<h2 class="sec">Agregar rápido</h2><div class="sugs" aria-label="Insumos comunes">' + faltan.map(x => '<button type="button" data-act="newInsumo" data-p="' + x.k + '">' + esc(x.p.n) + '</button>').join('') + '</div>' : '');
 };
@@ -3292,8 +3298,8 @@ function openInsumo(id, pre) {
   const hist = ex ? (ex.entradas || []).slice().reverse().slice(0, 6).map(e => `<div class="row" style="grid-template-columns:1fr auto;padding:9px 12px"><span><div class="t">${num(e.n) >= 0 ? '+' : ''}${nf1(e.n)} unidades</div><div class="s">${fmtD(e.f)}${e.t === 'inicial' ? ' · stock inicial' : e.t === 'ajuste' ? ' · ajuste' + (e.m ? ': ' + esc(e.m) : '') : ' · compra'}</div></span><span class="amt">${num(e.c) > 0 ? money(num(e.c)) : ''}</span></div>`).join('') : '';
   openSheet(ex ? ex.nombre : 'Nuevo insumo', `<div class="form">${errBox()}
     <label class="fld"><span>Nombre</span><input id="in-nombre" value="${esc(d.nombre)}" autocomplete="off" placeholder="Por ejemplo: Frasco 10 ml"></label>
-    ${ex ? `<div class="totbox"><div><span>Quedan</span><b>${nf1(Math.max(0, f.stock))} unid</b></div><div><span>Costo por unidad</span><b>${f.costo > 0 ? money(f.costo) : '—'}</b></div><div><span>Usadas en pedidos</span><b>${nf1(f.usado)}</b></div></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="insCompra" data-id="${esc(ex.id)}">${ic('plus')}Registrar compra</button><button class="btn ghost small" type="button" data-act="insAjuste" data-id="${esc(ex.id)}">Ajustar stock</button></div>`
+    ${ex ? `${f.ini ? '<div class="note">Es parte de tu inversión inicial y no se cuenta. Cuando lo repongas, toca “Registrar compra” y desde ahí se lleva la cuenta.</div>' : ''}<div class="totbox">${f.ini ? '' : `<div><span>Quedan</span><b>${nf1(Math.max(0, f.stock))} unid</b></div>`}<div><span>Costo por unidad</span><b>${f.costo > 0 ? money(f.costo) : '—'}</b></div>${f.ini ? '' : `<div><span>Usadas en pedidos</span><b>${nf1(f.usado)}</b></div>`}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="insCompra" data-id="${esc(ex.id)}">${ic('plus')}Registrar compra</button>${f.ini ? '' : `<button class="btn ghost small" type="button" data-act="insAjuste" data-id="${esc(ex.id)}">Ajustar stock</button>`}</div>`
       : `<div class="g2"><label class="fld"><span>Stock actual (unid)</span><input id="in-stock" type="number" min="0" step="1" inputmode="numeric" placeholder="Lo que tienes hoy"></label><label class="fld"><span>Costo total ($)</span><input id="in-costo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Lo que pagaste"></label></div>
     <small style="color:var(--muted);margin-top:-6px">El costo total es lo que pagaste por esas unidades: con él se calcula cuánto cuesta cada una. Lo que vendas desde hoy se descuenta solo.</small>`}
     <label class="fld"><span>Avisarme cuando queden (unid)</span><input id="in-min" type="number" min="0" step="1" inputmode="numeric" value="${esc(d.minimo)}" placeholder="10"></label>
@@ -3312,7 +3318,7 @@ async function saveInsumo() {
   const u = k => Math.max(0, num(val('in-' + k)));
   const obj = Object.assign({}, d, { nombre, minimo:Math.max(0, num(val('in-min'))), u2:u('u2'), u5:u('u5'), u10:u('u10'), uFr:u('uFr'), uPed:u('uPed') });
   if (!d.id) {
-    obj.id = uid('INS'); obj.desde = todayISO(); obj.desdeTs = Date.now();
+    obj.id = uid('INS'); obj.cuenta = true; obj.desde = todayISO(); obj.desdeTs = Date.now();
     const st = Math.max(0, num(val('in-stock'))), c = r2(num(val('in-costo')));
     obj.entradas = st > 0 ? [{ f:todayISO(), n:st, c:c > 0 ? c : 0, t:'inicial' }] : [];
   }
@@ -3347,9 +3353,10 @@ async function saveInsMov() {
     e = { f:isISO(val('im-f')) ? val('im-f') : todayISO(), n, c, t:'compra' };
   } else e = { f:todayISO(), n:(val('im-s') === '-' ? -1 : 1) * n, c:0, t:'ajuste', m:val('im-m') };
   const gasto = compra && $('#im-gasto') && $('#im-gasto').checked;
-  if (!(await saveDoc('insumos', Object.assign({}, ins, { entradas:(ins.entradas || []).concat([e]) })))) return;
+  const ini = insSinCuenta(ins);   // primera reposición: desde aquí se lleva la cuenta
+  if (!(await saveDoc('insumos', Object.assign({}, ins, { entradas:(ins.entradas || []).map(x => ini ? Object.assign({}, x, { pre:true }) : x).concat([e]) }, ini ? { cuenta:true, desde:e.f, desdeTs:Date.now() } : {})))) return;
   if (gasto) await saveDoc('gastos', { id:uid('GST'), fecha:e.f, categoria:'Insumos', descripcion:ins.nombre + ' (' + nf1(n) + ' unid)', monto:e.c, metodo:'', notas:'' });
-  closeSheet(); toast(compra ? 'Compra guardada. Stock actualizado.' + (gasto ? ' Anotada como gasto.' : '') : 'Ajuste guardado');
+  closeSheet(); toast(compra ? 'Compra guardada. ' + (ini ? 'Desde hoy se lleva la cuenta de este insumo.' : 'Stock actualizado.') + (gasto ? ' Anotada como gasto.' : '') : 'Ajuste guardado');
 }
 Object.assign(ACT_NEG, {
   newInsumo: el => openInsumo('', el && el.dataset && el.dataset.p != null && el.dataset.p !== '' ? +el.dataset.p : null),
@@ -3435,7 +3442,7 @@ function invAtajos() {
   return '<div class="mas-grid" style="margin-top:14px">' +
     masTile('proveedores', 'Pedir a proveedores', n ? n + (n === 1 ? ' perfume por reponer' : ' perfumes por reponer') : 'Armar un pedido y ver el total', 'openReponer') +
     masTile('scale', 'Proveedores', plur(S.proveedores.length, 'proveedor', 'proveedores') + ' · ' + plur(S.ofertas.length, 'precio', 'precios'), 'goTab', 'proveedores') +
-    masTile('box', 'Insumos', S.insumos.length ? (ins ? ins + ' con poco stock' : S.insumos.length + ' al día') : 'Frascos, cajas y stickers', 'goTab', 'insumos') + '</div>';
+    masTile('box', 'Insumos', S.insumos.length ? (ins ? ins + ' con poco stock' : S.insumos.every(insSinCuenta) ? 'Inversión inicial · registra cuando repongas' : 'Al día') : 'Frascos, cajas y stickers', 'goTab', 'insumos') + '</div>';
 }
 
 /* ======================================================================
@@ -3830,7 +3837,7 @@ function inversionDatos() {
   const vend = sum(os, o => num(o.ventaNeta)), costo = sum(os, o => calcOrder(o).costo), bruta = vend - costo, util = bruta - gast;
   const cob = sum(os, o => num(o.total) > 0 ? num(o.ventaNeta) * Math.min(1, num(o.pagado) / num(o.total)) : 0);
   const inv = perf + est + insu + gast;
-  return { os, perf, insu, gast, est, falta, sinCosto, vend, costo, bruta, util, cob, inv, rec:inv > 0 ? cob / inv : 0, ren:costo + gast > 0 ? util / (costo + gast) : 0, stock:sum(S.perfumes, p => D[p.id] && D[p.id].ent > 0 ? D[p.id].valor : 0), prov:falta.length > 0 };
+  return { os, perf, insu, ini:insIniTotal(), gast, est, falta, sinCosto, vend, costo, bruta, util, cob, inv, rec:inv > 0 ? cob / inv : 0, ren:costo + gast > 0 ? util / (costo + gast) : 0, stock:sum(S.perfumes, p => D[p.id] && D[p.id].ent > 0 ? D[p.id].valor : 0), prov:falta.length > 0 };
 }
 function inversionTexto(d) {
   if (!d.os.length) return 'Aún no hay ventas para comparar con tu inversión.';
@@ -3850,7 +3857,7 @@ VIEWS.inversion = function () {
     '<div class="kpis">' + kp('Total invertido', ap + money(d.inv), 'perfumes, insumos y gastos') + kp('Total vendido', money(d.vend), d.os.length + (d.os.length === 1 ? ' pedido' : ' pedidos')) + kp('Utilidad', ap + money(d.util), 'ventas menos costos y gastos', col) + kp('Rentabilidad', ap + Math.round(d.ren * 100) + ' %', 'ganancia sobre lo que costó lo vendido', col) + '</div>' +
     '<div class="card stack" style="margin-top:12px"><b>¿Ha sido rentable?</b><span>' + esc(inversionTexto(d)) + '</span>' + invMedidor(d) + '<small style="color:var(--muted)">Lo que ya cobraste de tus ventas contra todo lo invertido.' + (d.vend - d.cob > 0.004 ? ' Te deben ' + money(d.vend - d.cob) + '.' : '') + '</small></div>' +
     (d.prov ? '<div class="note bad" style="margin-top:12px"><b>Resultado provisional.</b> Hay ' + d.falta.length + (d.falta.length === 1 ? ' perfume vendido o regalado' : ' perfumes vendidos o regalados') + ' sin su compra registrada.' + (d.est > 0 ? ' Mientras tanto estimo ' + money(d.est) + ' con el costo que tienen en Catálogo.' : '') + (d.sinCosto.length ? ' ' + d.sinCosto.length + (d.sinCosto.length === 1 ? ' no tiene costo' : ' no tienen costo') + ', así que la utilidad sale más alta de lo real.' : '') + ' Tampoco están aquí los perfumes que compraste y no has vendido, si no los registras.</div>' : '') +
-    '<h2 class="sec">En qué has invertido</h2><div class="card stack"><div class="totbox">' + fl('Compras de perfumes registradas', money(d.perf)) + (d.est > 0 ? fl('Perfumes sin compra registrada (estimado)', '≈ ' + money(d.est)) : '') + fl('Insumos (frascos, cajas, stickers…)', money(d.insu)) + fl('Gastos (publicidad, envíos…)', money(d.gast)) + fl('Total invertido', ap + money(d.inv), true) + '</div>' + (d.stock > 0 ? '<small style="color:var(--muted)">De eso, ' + money(d.stock) + ' siguen en perfumes sin vender.</small>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="newCompra">' + ic('plus') + 'Compra de perfume</button><button class="btn ghost small" type="button" data-act="goTab" data-k="insumos">Insumos</button><button class="btn ghost small" type="button" data-act="newGasto">' + ic('plus') + 'Gasto</button></div></div>' +
+    '<h2 class="sec">En qué has invertido</h2><div class="card stack"><div class="totbox">' + fl('Compras de perfumes registradas', money(d.perf)) + (d.est > 0 ? fl('Perfumes sin compra registrada (estimado)', '≈ ' + money(d.est)) : '') + (d.ini > 0 ? fl('Insumos iniciales (puestos por ti)', money(d.ini)) : '') + (d.insu - d.ini > 0.004 || !(d.ini > 0) ? fl('Insumos repuestos (frascos, cajas, stickers…)', money(d.insu - d.ini)) : '') + fl('Gastos (publicidad, envíos…)', money(d.gast)) + fl('Total invertido', ap + money(d.inv), true) + '</div>' + (d.stock > 0 ? '<small style="color:var(--muted)">De eso, ' + money(d.stock) + ' siguen en perfumes sin vender.</small>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="newCompra">' + ic('plus') + 'Compra de perfume</button><button class="btn ghost small" type="button" data-act="goTab" data-k="insumos">Insumos</button><button class="btn ghost small" type="button" data-act="newGasto">' + ic('plus') + 'Gasto</button></div></div>' +
     '<h2 class="sec">Qué han dejado tus ventas</h2><div class="card"><div class="totbox">' + fl('Vendido (sin envíos)', money(d.vend)) + fl('Costo de lo vendido', ap + '-' + money(d.costo)) + fl('Ganancia de las ventas', ap + money(d.bruta)) + fl('Gastos', '-' + money(d.gast)) + fl('Utilidad', ap + money(d.util), true) + '</div></div>' +
     (d.falta.length ? '<h2 class="sec">Compras por registrar</h2><div class="card flat">' + d.falta.map(x => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + (x.c > 0 ? 'Estimado: ' + x.n + (x.n === 1 ? ' frasco' : ' frascos') + ' × ' + money(x.c) : '<span style="color:var(--bad)">Sin costo anotado</span>') + '</div></span><button class="btn line small" type="button" data-act="newCompra" data-id="' + esc(x.p.id) + '">Registrar</button></div>').join('') + '</div><small style="color:var(--muted);display:block;margin-top:6px">Pon la cantidad real de frascos que compraste, también los que ya vendiste, para que el inventario cuadre.</small>' : '');
 };
