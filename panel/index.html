@@ -1255,11 +1255,11 @@ function alertas() {
   const lleg = S.perfumes.filter(p => disponibleP(p) && esperaDe(p.id).length);
   if (lleg.length) a.push({ text:'Ya llegó lo que esperaban tus clientes: ' + lleg.slice(0, 3).map(p => p.modelo + ' (' + esperaDe(p.id).length + ')').join(', ') + (lleg.length > 3 ? ' y ' + (lleg.length - 3) + ' más' : '') + '. Avísales.', act:'goTab', k:'espera' });
   const agot = S.perfumes.filter(p => p.estado !== 'INACTIVO' && ['Agotado', 'Por agotarse', 'Revisar stock'].includes(stockInfo(p).label));
-  if (agot.length) a.push({ bad:true, text:'Stock bajo: ' + agot.slice(0, 3).map(p => p.modelo + ' (' + Math.max(0, Math.round(D[p.id].stock)) + ' ml)').join(', ') + (agot.length > 3 ? ' y ' + (agot.length - 3) + ' más' : '') + '.', act:'goTab', k:'inventario' });
+  if (agot.length) a.push({ bad:true, text:'Stock bajo: ' + agot.slice(0, 3).map(p => p.modelo + ' (' + Math.max(0, Math.round(D[p.id].stock)) + ' ml)').join(', ') + (agot.length > 3 ? ' y ' + (agot.length - 3) + ' más' : '') + '.', act:'goTab', k:'inventario', s:'stock|' + agot.map(p => p.id).sort().join('.') });
   const insB = S.insumos.map(i => ({ i, f:insInfo(i) })).filter(r => r.f.tone);
   if (insB.length) a.push({ bad:insB.some(r => r.f.tone === 'out'), text:'Insumos por reponer: ' + insB.slice(0, 3).map(r => r.i.nombre + ' (' + nf1(Math.max(0, r.f.stock)) + ')').join(', ') + (insB.length > 3 ? ' y ' + (insB.length - 3) + ' más' : '') + '.', act:'goTab', k:'insumos' });
   const sinCompra = S.perfumes.filter(p => p.estado !== 'INACTIVO' && D[p.id].ent <= 0).length;
-  if (sinCompra) a.push({ text:sinCompra + (sinCompra === 1 ? ' perfume sin compras registradas.' : ' perfumes sin compras registradas.') + ' Registra la compra para llevar el stock en ml.', act:'goTab', k:'inventario' });
+  if (sinCompra) a.push({ text:sinCompra + (sinCompra === 1 ? ' perfume sin compras registradas.' : ' perfumes sin compras registradas.') + ' Registra la compra para llevar el stock en ml.', act:'goTab', k:'inventario', s:'sincompra' });
   const k = cfg.costos; if (!k.m2 && !k.d5 && !k.d10 && !k.frasco && !S.insumos.length) a.push({ text:'Faltan los costos de materiales (frasquitos, cajas, stickers). Registra tus insumos y se calculan solos; sin esto el margen se ve más alto de lo real.', act:'goTab', k:'insumos' });
   const sinPack = [...new Set(S.perfumes.filter(p => p.estado !== 'INACTIVO' && p.publicar && p.tipo && !packDe(p.tipo)).map(p => p.tipo))];
   if (sinPack.length) a.push({ text:'La Promo Elixir Packs está inactiva y hay perfumes en la página. Actívala en Catálogo → Promo.', act:'editPromos' });
@@ -1269,6 +1269,33 @@ function alertas() {
   if (sinPrecio.length) a.push({ bad:true, text:sinPrecio.length + ' perfume(s) publicado(s) sin precio de decant no saldrán en la página.', act:'goTab', k:'catalogo' });
   return a;
 }
+/* ---- Alertas de Inicio: los pendientes (página, entregas, cobros) siguen hasta resolverse; los avisos se ocultan al leerlos y vuelven solo si cambian ---- */
+const esPendiente = a => a.act === 'openSync' || a.k === 'cobros' || a.k === 'entregas';
+function avisoSig(a) {
+  if (a.s) return a.s;
+  if (a.act === 'openExport') return 'respaldo';
+  if (a.id) return a.act + '|' + a.id;
+  return a.act + '|' + (a.k || '') + '|' + (a.k === 'insumos' ? a.text.replace(/ \([^)]*\)/g, '') : a.text);
+}
+function avisoLeido(sig) {
+  const v = (C().avisosLeidos || []).find(x => x && x.s === sig); if (!v) return false;
+  return sig !== 'respaldo' || Date.now() - num(v.t) < 7 * 86400000;   // el respaldo se recuerda una vez por semana
+}
+async function leerAvisos(sigs) {
+  const l = (C().avisosLeidos || []).filter(x => x && !sigs.includes(x.s)).concat(sigs.map(s => ({ s, t:Date.now() }))).slice(-80);
+  await saveCfg({ avisosLeidos:l });
+}
+function alertaBtn(x, sig, viejo) {
+  const b = '<button class="alert' + (x.bad && !viejo ? ' bad' : '') + '" type="button" data-act="' + x.act + '"' + (x.k ? ' data-k="' + x.k + '"' : '') + (x.id ? ' data-id="' + esc(x.id) + '"' : '') + (sig ? ' data-sig="' + esc(sig) + '"' : '') + (viejo ? ' style="opacity:.6"' : '') + '><i class="bar"></i><span>' + esc(x.text) + '</span>' + ic('chevron') + '</button>';
+  return sig ? '<div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center">' + b + '<button class="iconbtn" type="button" data-act="ocultarAviso" data-sig="' + esc(sig) + '" aria-label="Ocultar aviso">' + ic('x') + '</button></div>' : b;
+}
+function alertasHTML() {
+  const al = alertas(), pend = al.filter(esPendiente), av = al.filter(a => !esPendiente(a)).map(a => ({ a, s:avisoSig(a) }));
+  const nuevos = av.filter(x => !avisoLeido(x.s)), leidos = av.filter(x => avisoLeido(x.s));
+  return '<h2 class="sec">Pendientes</h2>' + (pend.length ? '<div class="stack">' + pend.map(x => alertaBtn(x)).join('') + '</div>' : '<div class="card empty"><b>Nada pendiente</b>Página, entregas y cobros están al día.</div>') +
+    (nuevos.length ? '<h2 class="sec">Avisos</h2><div class="stack">' + nuevos.map(x => alertaBtn(x.a, x.s)).join('') + (nuevos.length > 1 ? '<button class="btn ghost small" type="button" data-act="ocultarAvisos" style="align-self:flex-start">Ocultar todos</button>' : '') + '</div>' : '') +
+    (leidos.length ? '<div class="stack" style="margin-top:12px"><button class="btn ghost small" type="button" data-act="verOcultos" aria-expanded="' + !!S.verOcultos + '" style="align-self:flex-start">' + (S.verOcultos ? 'Cerrar avisos leídos' : 'Ver avisos leídos (' + leidos.length + ')') + '</button>' + (S.verOcultos ? leidos.map(x => alertaBtn(x.a, '', true)).join('') : '') + '</div>' : '');
+}
 VIEWS.inicio = function () {
   const hoy = todayISO(), m0 = monthStart(hoy);
   const act = S.pedidos.filter(o => o.estado !== 'Cancelado');
@@ -1277,7 +1304,6 @@ VIEWS.inicio = function () {
   const atender = S.pedidos.filter(o => o.estado === 'Nuevo' || o.estado === 'Confirmado').sort(cmpEntrega);
   const cobrar = act.filter(o => num(o.total) - num(o.pagado) > 0.004);
   const porCobrar = sum(cobrar, o => num(o.total) - num(o.pagado));
-  const al = alertas();
   const fecha = DIAS[new Date(hoy + 'T12:00:00Z').getUTCDay()] + ' ' + fmtD(hoy);
   const dias = Array.from({ length:14 }, (_, i) => addDays(hoy, i - 13)).map(d => sum(act.filter(o => o.fecha === d), o => o.ventaNeta));
   const kp = (ico, lbl, val, sub, cls) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b>' + val + '</b><i>' + sub + '</i>' + (cls === 'big' ? spark(dias) : '') + '</div>';
@@ -1287,7 +1313,7 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + quincenaCard(true) + inversionCard() + metaCardHTML() +
+    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + inversionCard() + quincenaCard(true) + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
@@ -1297,9 +1323,7 @@ VIEWS.inicio = function () {
     '<h2 class="sec">Por atender</h2>' +
     (atender.length ? '<div class="card flat">' + atender.slice(0, 6).map(o => orderRow(o)).join('') + (atender.length > 6 ? '<button class="row" type="button" data-act="goTab" data-k="pedidos" style="grid-template-columns:1fr auto"><span class="t">Ver los ' + atender.length + ' pedidos</span>' + ic('chevron') + '</button>' : '') + '</div>'
       : '<div class="card empty"><b>Todo al día</b>No tienes pedidos nuevos ni por confirmar.</div>') +
-    '<h2 class="sec">Alertas</h2>' +
-    (al.length ? '<div class="stack">' + al.map(x => '<button class="alert' + (x.bad ? ' bad' : '') + '" type="button" data-act="' + x.act + '"' + (x.k ? ' data-k="' + x.k + '"' : '') + (x.id ? ' data-id="' + esc(x.id) + '"' : '') + '><i class="bar"></i><span>' + esc(x.text) + '</span>' + ic('chevron') + '</button>').join('') + '</div>'
-      : '<div class="card empty"><b>Sin alertas</b>Stock, precios y margen están en orden.</div>');
+    alertasHTML();
 };
 
 /* ---------- Pedidos ---------- */
@@ -5412,6 +5436,9 @@ const ACT = {
   exportCsv: el => exportCsv(el.dataset.k),
   openGasto: el => openGasto(el.dataset.id), newGasto: () => openGasto(null), saveGasto,
   delGasto: async el => { closeSheet(); await removeDoc('gastos', el.dataset.id); toast('Gasto eliminado'); },
+  ocultarAviso: () => toast('Aviso ocultado'),
+  ocultarAvisos: async () => { await leerAvisos(alertas().filter(a => !esPendiente(a)).map(avisoSig)); toast('Avisos ocultados'); },
+  verOcultos: () => { S.verOcultos = !S.verOcultos; render(); },
   openSync, reintentar: reintentarDatos,
   copySync: async () => { try { await navigator.clipboard.writeText('actualiza el catálogo'); toast('Copiado. Pégalo en el chat con Claude.'); } catch (e) { toast('Escribe en el chat: actualiza el catálogo'); } }
 };
@@ -5428,7 +5455,7 @@ function syncPerfume() {
 document.addEventListener('click', e => {
   if (e.target.id === 'sheet') { closeSheet(); return; }
   const el = e.target.closest('[data-act]'); if (!el) return;
-  const fn = ACT[el.dataset.act]; if (fn) fn(el, e);
+  const fn = ACT[el.dataset.act]; if (el.dataset.sig) leerAvisos([el.dataset.sig]); if (fn) fn(el, e);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
 
