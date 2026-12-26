@@ -1465,7 +1465,7 @@ function decantsVendidos() {
 }
 VIEWS.ventas = function () {
   const pend = S.pedidos.filter(o => o.estado !== 'Cancelado' && !esVenta(o)).length;
-  const dec = frascosDecant(), abiertos = dec.filter(x => !x.listo).sort((a, b) => a.resta / a.tam - b.resta / b.tam || cmpN(a.p, b.p));
+  const dec = frascosDecant();
   const l = frascosVendidos().map(x => ({ f:x.o.fecha || '', id:String(x.o.id), p:perfumeById(x.i.perfumeId), q:num(x.i.qty) || 1, v:num(x.i.precio) * (num(x.i.qty) || 1), o:x.o }))
     .concat(dec.filter(x => x.listo).map(x => ({ f:x.fecha, id:'', p:x.p, q:1, v:x.total, d:x }))).sort((a, b) => b.f.localeCompare(a.f) || b.id.localeCompare(a.id));
   const sell = l.filter(x => !x.d), nS = sum(sell, x => x.q), vS = sum(sell, x => x.v), D5 = decantsVendidos(), nD = sum(D5, x => x.q), vD = sum(D5, x => x.v);
@@ -1476,12 +1476,19 @@ VIEWS.ventas = function () {
       ? '<div class="row">' + fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + x.d.n + ' decants</div></span><span class="r"><span class="amt">' + money(x.v) + '</span><span class="chip acc">Por decants</span></span></div>'
       : '<button class="row" type="button" data-act="openOrder" data-id="' + esc(x.o.id) + '">' + fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + esc(nomC(x.o) || 'Sin nombre') + (x.q > 1 ? ' · ' + x.q + ' frascos' : '') + '</div></span><span class="r"><span class="amt">' + money(x.v) + '</span>' + est(x.o) + '</span></button>').join('') + '</div>'
       : '<div class="card empty"><b>Aún no vendes frascos</b>Aquí saldrán los frascos sellados y los que termines de vender por decants.</div>');
+  // un solo renglón por perfume: lo vendido en decants y lo que queda de su frasco abierto; al tocarlo salen sus ventas
+  const EX = existencias(), gd = new Map(), gdE = id => { if (!gd.has(id)) gd.set(id, { id, p:perfumeById(id), l:[] }); return gd.get(id); };
+  D5.forEach(x => gdE(x.i.perfumeId).l.push(x)); S.perfumes.forEach(p => { if (EX[p.id] && EX[p.id].abiertos > 0 && EX[p.id].ml >= 5) gdE(p.id); });
+  const filas = [...gd.values()].map(x => Object.assign(x, { n:sum(x.l, y => y.q), v:sum(x.l, y => y.v), e:EX[x.id] || { ml:0, d5:0, d10:0 } })).sort((a, b) => b.n - a.n || cmpN(a.p, b.p));
   const decants = cabSec('Decants vendidos', nD ? plur(nD, 'decant', 'decants') + ' · ' + money(vD) : '') +
-    (D5.length ? '<div class="card flat" id="ven-decants">' + D5.map(x => { const p = perfumeById(x.i.perfumeId); return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(x.o.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(x.o.fecha) + ' · ' + (x.q > 1 ? x.q + ' × ' : '') + x.ml + ' ml · ' + esc(nomC(x.o) || 'Sin nombre') + '</div></span><span class="r"><span class="amt">' + money(x.v) + '</span>' + est(x.o) + '</span></button>'; }).join('') + '</div>'
-      : '<div class="card empty"><b>Aún no vendes decants</b>Cada decant de 5 o 10 ml que vendas sale aquí.</div>') +
-    (abiertos.length ? cabSec('Frascos abiertos', plur(abiertos.length, 'frasco', 'frascos')) +
-      '<div class="card flat" id="inv-decants">' + abiertos.map(x => '<div class="row">' + fotoFila(x.p) + '<span style="min-width:0"><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + plur(x.n, 'decant vendido', 'decants vendidos') + ' · quedan ' + nf1(x.resta) + ' de ' + nf1(x.tam) + ' ml</div><div class="meter" style="margin-top:6px"><i style="width:' + Math.max(2, Math.round((1 - x.resta / x.tam) * 100)) + '%"></i></div></span><span class="r"><span class="amt">' + money(x.total) + '</span><span class="code">en ventas</span></span></div>').join('') + '</div>' +
-      '<p style="color:var(--muted);font-size:12.5px;margin:8px 2px 0">Cada uno pasa solo a “Frascos vendidos” cuando se venden todos sus decants, con el total de esas ventas.</p>' : '');
+    (filas.length ? '<div class="card flat" id="ven-decants">' + filas.map(x => {
+      const e = x.e, tam = x.p ? mlFrasco(x.p) * Math.max(1, Math.ceil(e.ml / mlFrasco(x.p))) : 100;
+      const cab = fotoFila(x.p) + '<span style="min-width:0"><div class="t">' + esc(nombreP(x.p)) + '</div>' + (e.ml >= 5
+        ? '<div class="s">Quedan <b style="color:var(--ink)">' + e.d5 + ' de 5 ml</b> o <b style="color:var(--ink)">' + e.d10 + ' de 10 ml</b></div><div class="meter" style="margin-top:6px"><i style="width:' + Math.max(2, Math.min(100, Math.round(e.ml / tam * 100))) + '%"></i></div>'
+        : '<div class="s">No queda frasco abierto</div>') + '</span><span class="r"><span class="amt">' + plur(x.n, 'vendido', 'vendidos') + '</span><span class="code">' + money(x.v) + '</span></span>';
+      return x.l.length ? '<details class="comg"><summary class="row">' + cab + '</summary>' + x.l.map(y => '<button class="row" type="button" data-act="openOrder" data-id="' + esc(y.o.id) + '"><span></span><span><div class="s">' + fmtD(y.o.fecha) + ' · ' + (y.q > 1 ? y.q + ' × ' : '') + y.ml + ' ml · ' + esc(nomC(y.o) || 'Sin nombre') + '</div></span><span class="r"><span class="code">' + money(y.v) + '</span>' + est(y.o) + '</span></button>').join('') + '</details>' : '<div class="row">' + cab + '</div>';
+    }).join('') + '</div><p style="color:var(--muted);font-size:12.5px;margin:8px 2px 0">Toca un perfume para ver a quién se lo vendiste. Al terminarse el frasco pasa solo a “Frascos”.</p>'
+      : '<div class="card empty"><b>Aún no vendes decants</b>Cada decant de 5 o 10 ml que vendas sale aquí.</div>');
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Ventas</h1><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + nS + '</b><i>' + money(vS) + ' vendidos</i></div><div class="kpi"><small>Decants</small><b>' + nD + '</b><i>' + money(vD) + ' vendidos</i></div></div>' +
     '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos) +
