@@ -214,8 +214,17 @@ button.row:hover{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.invgs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+@media (min-width:640px){.invgs{grid-template-columns:repeat(3,1fr)}}
+.invg{text-align:left;display:grid;gap:2px;padding:11px 14px;border:1px solid var(--line);border-radius:16px;background:var(--card-grad),var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+.invg b{font-size:14px}.invg small{color:var(--muted);font-size:12px}
+.invg[aria-pressed="true"]{background:var(--gold-grad);color:#1a1204;border-color:transparent}.invg[aria-pressed="true"] small{color:inherit;opacity:.75}
+:root[data-theme="light"] .invg[aria-pressed="true"]{color:#fff}
+.item .stock,.cols>*{min-width:0}
+@media (max-width:400px){.lst-b{gap:1px}}
+.lst b{min-width:54px}
 .lsts{display:grid;gap:9px;margin:4px 0 2px}
-.lst{display:grid;grid-template-columns:58px 1fr 62px;gap:9px;align-items:center;font-size:12.5px}
+.lst{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:9px;align-items:center;font-size:12.5px}
 .lst>span:first-child{color:var(--muted);font-weight:600}
 .lst b{text-align:right;font-weight:700;white-space:nowrap}.lst b small{font-weight:500;color:var(--muted)}
 .lst-b{display:flex;gap:2px;height:10px}
@@ -282,8 +291,10 @@ main{padding-top:20px}
 @media(max-width:374px){.logo{display:none}}
 
 /* Navegación inferior flotante */
-.tabs{left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 24px));bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:26px;background:color-mix(in srgb,var(--surface) 84%,transparent);box-shadow:var(--shadow);padding:6px}
-.tabs .wrap{grid-template-columns:repeat(5,1fr);gap:4px;padding:0}
+.tabs{left:50%;right:auto;transform:translateX(-50%);width:min(660px,calc(100% - 16px));bottom:calc(10px + env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:26px;background:color-mix(in srgb,var(--surface) 84%,transparent);box-shadow:var(--shadow);padding:6px}
+.tabs .wrap{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:0}
+@media (max-width:520px){.tabs{padding:5px 4px}.tabs .wrap{gap:0}.tabs .tab{font-size:9.5px;letter-spacing:-.02em;padding:7px 0 6px;border-radius:16px}.tabs .tab .ic{width:21px;height:21px}}
+@media (max-width:375px){.tabs .tab{font-size:8.8px}}
 .tab{padding:8px 2px 7px;border-radius:19px;font:600 10.5px var(--body);transition:background .2s,color .2s}
 .tab .ic{width:23px;height:23px}
 .tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
@@ -725,6 +736,8 @@ const ICON = {
   chevron:'<path d="M9 6l6 6-6 6"/>', trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', edit:'<path d="M4 20l1-4L16.5 4.5l3 3L8 19z"/>',
   clip:'<path d="M5 4h14v17H5z"/><path d="M9 4V2h6v2"/><path d="M9 10h6M9 14h6"/>',
   box:'<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 8v8l8 4 8-4V8"/>',
+  ventas:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10"/><path d="M14.7 9.4c-.5-.9-1.5-1.4-2.7-1.4-1.5 0-2.6.8-2.6 2 0 2.8 5.4 1.3 5.4 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.3-.6-2.9-1.5"/>',
+  compras:'<path d="M3 4h2.2l2.3 11.2h10.3L20.5 7.5H6"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="16.5" cy="19.5" r="1.5"/>',
   trend:'<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   coin:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v10"/><path d="M14.7 9.4c-.5-.9-1.5-1.4-2.7-1.4-1.5 0-2.6.8-2.6 2 0 2.8 5.4 1.3 5.4 4.1 0 1.2-1.2 2-2.8 2-1.3 0-2.3-.6-2.9-1.5"/>',
   bell:'<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -1164,7 +1177,7 @@ function subscribe() {
 }
 function reintentarDatos() { S.fail = ''; S.slow = false; S.loaded = {}; if (DB && DB.refreshAuth) DB.refreshAuth(); subscribe(); render(); }
 /* ================= Pantallas ================= */
-const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
+const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['ventas', 'Ventas'], ['compras', 'Compras'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
 const MAS = ['mas', 'clientes', 'reportes', 'proveedores', 'insumos', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'inversion', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
 const VIEWS = {};
 
@@ -1438,21 +1451,48 @@ function frascosDecant(todos) {
   });
   return out;
 }
-function frascosVendidosHTML() {
-  const dec = frascosDecant(), abiertos = dec.filter(x => !x.listo).sort((a, b) => a.resta / a.tam - b.resta / b.tam || nombreP(a.p).localeCompare(nombreP(b.p)));
+const fotoFila = p => { const f = p && fotoVista(p); return '<span class="thumb" style="width:42px;height:42px">' + (f ? '<img alt="" loading="lazy" src="' + esc(f) + '">' : ic('vial')) + '</span>'; };
+const cabSec = (t, c) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="sec">' + t + '</h2>' + (c ? '<span class="code">' + c + '</span>' : '') + '</div>';
+const plur = (n, a, b) => n + ' ' + (n === 1 ? a : b);
+/* ---------- Ventas: frascos completos y decants, por separado ---------- */
+function decantsVendidos() {
+  const l = [];
+  S.pedidos.forEach(o => { if (o.estado === 'Cancelado') return; (o.items || []).forEach(i => { const ml = num(i.ml); if (ml > 0 && ml !== 100 && num(i.qty) > 0) l.push({ o, i, ml, q:num(i.qty), v:num(i.precio) * num(i.qty) }); }); });
+  return l.sort((a, b) => (b.o.fecha || '').localeCompare(a.o.fecha || '') || String(b.o.id).localeCompare(String(a.o.id)) || nombreP(perfumeById(a.i.perfumeId)).localeCompare(nombreP(perfumeById(b.i.perfumeId))));
+}
+VIEWS.ventas = function () {
+  const dec = frascosDecant(), abiertos = dec.filter(x => !x.listo).sort((a, b) => a.resta / a.tam - b.resta / b.tam || cmpN(a.p, b.p));
   const l = frascosVendidos().map(x => ({ f:x.o.fecha || '', id:String(x.o.id), p:perfumeById(x.i.perfumeId), q:num(x.i.qty) || 1, v:num(x.i.precio) * (num(x.i.qty) || 1), o:x.o }))
     .concat(dec.filter(x => x.listo).map(x => ({ f:x.fecha, id:'', p:x.p, q:1, v:x.total, d:x }))).sort((a, b) => b.f.localeCompare(a.f) || b.id.localeCompare(a.id));
-  const n = sum(l, x => x.q), foto = p => { const f = p && fotoVista(p); return '<span class="thumb" style="width:42px;height:42px">' + (f ? '<img alt="" loading="lazy" src="' + esc(f) + '">' : ic('vial')) + '</span>'; };
-  const cab = (t, c) => '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><h2 class="sec">' + t + '</h2>' + (c ? '<span class="code">' + c + '</span>' : '') + '</div>';
-  return cab('Frascos vendidos', n ? n + (n === 1 ? ' frasco' : ' frascos') + ' · ' + money(sum(l, x => x.v)) : '') +
+  const sell = l.filter(x => !x.d), nS = sum(sell, x => x.q), vS = sum(sell, x => x.v), D5 = decantsVendidos(), nD = sum(D5, x => x.q), vD = sum(D5, x => x.v);
+  const v = S.ventaVer === 'decants' ? 'decants' : 'frascos', n = sum(l, x => x.q), est = o => o.estado !== 'Entregado' ? '<span class="chip info">' + esc(o.estado) + '</span>' : '';
+  const seg = (k, t, c) => '<button type="button" data-act="ventaVer" data-k="' + k + '" aria-pressed="' + (v === k) + '">' + t + ' <span class="n">' + c + '</span></button>';
+  const frascos = cabSec('Frascos vendidos', n ? plur(n, 'frasco', 'frascos') + ' · ' + money(sum(l, x => x.v)) : '') +
     (l.length ? '<div class="card flat" id="inv-frascos">' + l.map(x => x.d
-      ? '<div class="row">' + foto(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + x.d.n + ' decants</div></span><span class="r"><span class="amt">' + money(x.v) + '</span><span class="chip acc">Por decants</span></span></div>'
-      : '<button class="row" type="button" data-act="openOrder" data-id="' + esc(x.o.id) + '">' + foto(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + esc(nomC(x.o) || 'Sin nombre') + (x.q > 1 ? ' · ' + x.q + ' frascos' : '') + '</div></span><span class="r"><span class="amt">' + money(x.v) + '</span>' + (x.o.estado !== 'Entregado' ? '<span class="chip info">' + esc(x.o.estado) + '</span>' : '') + '</span></button>').join('') + '</div>'
-      : '<div class="card empty"><b>Aún no vendes frascos</b>Aquí saldrán los frascos sellados y los que termines de vender por decants.</div>') +
-    (abiertos.length ? cab('Vendiéndose por decants', abiertos.length + (abiertos.length === 1 ? ' frasco abierto' : ' frascos abiertos')) +
-      '<div class="card flat" id="inv-decants">' + abiertos.map(x => '<div class="row">' + foto(x.p) + '<span style="min-width:0"><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + x.n + (x.n === 1 ? ' decant vendido' : ' decants vendidos') + ' · quedan ' + nf1(x.resta) + ' de ' + nf1(x.tam) + ' ml</div><div class="meter" style="margin-top:6px"><i style="width:' + Math.max(2, Math.round((1 - x.resta / x.tam) * 100)) + '%"></i></div></span><span class="r"><span class="amt">' + money(x.total) + '</span><span class="code">en ventas</span></span></div>').join('') + '</div>' +
+      ? '<div class="row">' + fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + x.d.n + ' decants</div></span><span class="r"><span class="amt">' + money(x.v) + '</span><span class="chip acc">Por decants</span></span></div>'
+      : '<button class="row" type="button" data-act="openOrder" data-id="' + esc(x.o.id) + '">' + fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + fmtD(x.f) + ' · ' + esc(nomC(x.o) || 'Sin nombre') + (x.q > 1 ? ' · ' + x.q + ' frascos' : '') + '</div></span><span class="r"><span class="amt">' + money(x.v) + '</span>' + est(x.o) + '</span></button>').join('') + '</div>'
+      : '<div class="card empty"><b>Aún no vendes frascos</b>Aquí saldrán los frascos sellados y los que termines de vender por decants.</div>');
+  const decants = cabSec('Decants vendidos', nD ? plur(nD, 'decant', 'decants') + ' · ' + money(vD) : '') +
+    (D5.length ? '<div class="card flat" id="ven-decants">' + D5.map(x => { const p = perfumeById(x.i.perfumeId); return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(x.o.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(x.o.fecha) + ' · ' + (x.q > 1 ? x.q + ' × ' : '') + x.ml + ' ml · ' + esc(nomC(x.o) || 'Sin nombre') + '</div></span><span class="r"><span class="amt">' + money(x.v) + '</span>' + est(x.o) + '</span></button>'; }).join('') + '</div>'
+      : '<div class="card empty"><b>Aún no vendes decants</b>Cada decant de 5 o 10 ml que vendas sale aquí.</div>') +
+    (abiertos.length ? cabSec('Frascos abiertos', plur(abiertos.length, 'frasco', 'frascos')) +
+      '<div class="card flat" id="inv-decants">' + abiertos.map(x => '<div class="row">' + fotoFila(x.p) + '<span style="min-width:0"><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + plur(x.n, 'decant vendido', 'decants vendidos') + ' · quedan ' + nf1(x.resta) + ' de ' + nf1(x.tam) + ' ml</div><div class="meter" style="margin-top:6px"><i style="width:' + Math.max(2, Math.round((1 - x.resta / x.tam) * 100)) + '%"></i></div></span><span class="r"><span class="amt">' + money(x.total) + '</span><span class="code">en ventas</span></span></div>').join('') + '</div>' +
       '<p style="color:var(--muted);font-size:12.5px;margin:8px 2px 0">Cada uno pasa solo a “Frascos vendidos” cuando se venden todos sus decants, con el total de esas ventas.</p>' : '');
-}
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Ventas</h1><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + nS + '</b><i>' + money(vS) + ' vendidos</i></div><div class="kpi"><small>Decants</small><b>' + nD + '</b><i>' + money(vD) + ' vendidos</i></div></div>' +
+    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos);
+};
+/* ---------- Compras ---------- */
+VIEWS.compras = function () {
+  const l = S.compras.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || String(b.id).localeCompare(String(a.id)));
+  const tot = c => num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros), mes = todayISO().slice(0, 7), dm = l.filter(c => (c.fecha || '').slice(0, 7) === mes), g = [];
+  l.forEach(c => { const k = (c.fecha || '').slice(0, 7); if (!g.length || g[g.length - 1].k !== k) g.push({ k, l:[] }); g[g.length - 1].l.push(c); });
+  const nomMes = k => { if (!/^\d{4}-\d{2}$/.test(k)) return 'Sin fecha'; const t = new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('es-PA', { month:'long', year:'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Compras</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Registrar compra</button></div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Este mes</small><b>' + money(sum(dm, tot)) + '</b><i>' + plur(sum(dm, c => num(c.frascos)), 'frasco', 'frascos') + '</i></div><div class="kpi"><small>En total</small><b>' + money(sum(l, tot)) + '</b><i>' + plur(sum(l, c => num(c.frascos)), 'frasco comprado', 'frascos comprados') + '</i></div></div>' + invAtajos() +
+    (l.length ? g.map(x => cabSec(nomMes(x.k), money(sum(x.l, tot))) + '<div class="card flat">' + x.l.map(c => { const p = perfumeById(c.perfumeId); return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot(c)) + '</span></span></button>'; }).join('') + '</div>').join('')
+      : '<div class="card empty" style="margin-top:14px"><b>Aún no registras compras</b>Cada compra suma frascos al inventario y define tu costo real.</div>');
+};
 /* Lo que hay en realidad de cada perfume: frascos sellados (comprados − vendidos completos − abiertos) y lo que queda en el frasco abierto para decants.
    Un frasco se cuenta como abierto cuando se vende su primer decant, o cuando se toca «Abrir para decants» (perfume.frascosAbiertos). */
 function existencias() {
@@ -1487,33 +1527,40 @@ async function cerrarFrasco(id) {
   const p = perfumeById(id), e = p && existencias()[id]; if (!e || e.abiertos <= e.usados) return;
   if (await saveDoc('perfumes', Object.assign({}, p, { frascosAbiertos:e.abiertos - 1 }))) toast('Listo: el frasco vuelve a contar como sellado.');
 }
+function tarjetaInv(p, EX) {
+  const s = D[p.id], si = stockInfo(p), e = EX[p.id], w = webEstado(p);
+  return '<article class="card item">' + thumb(p, true) + '<div class="stock"><div class="hd"><div><div class="mk">' + esc(p.marca) + '</div><div class="nm">' + esc(p.modelo) + '</div><div style="font-size:12.5px;color:var(--muted)">' + esc(p.conc || '') + '</div></div><span class="chip ' + si.cls + '">' + si.label + '</span></div>' +
+    lineasStock(p, e) +
+    '<div style="font-size:12.5px;color:var(--muted)">' + (e.falta ? 'Vendiste más de lo que tienes: te falta comprar ' + e.falta + (e.falta === 1 ? ' frasco.' : ' frascos.') : e.ml >= 5 ? 'Te quedan ' + e.d5 + ' decants de 5 ml o ' + e.d10 + ' de 10 ml.' : e.sellados ? 'Sin abrir para decants. Si abres uno salen ' + Math.floor(mlFrasco(p) / 5) + ' de 5 ml o ' + Math.floor(mlFrasco(p) / 10) + ' de 10 ml.' : 'No te queda nada: se compra cuando lo pidan.') + '</div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="chip ' + w[1] + '">' + w[0] + '</span><span class="code">Costo $' + s.costoMl.toFixed(3) + '/ml</span></div>' +
+    '<div class="acts"><button class="btn small" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + ic('plus') + 'Compra</button>' + (e.sellados ? '<button class="btn ghost small" type="button" data-act="abrirFrasco" data-id="' + esc(p.id) + '">Abrir para decants</button>' : '') + (e.abiertos > e.usados ? '<button class="btn ghost small" type="button" data-act="cerrarFrasco" data-id="' + esc(p.id) + '">Volver a sellado</button>' : '') + '<button class="btn ghost small" type="button" data-act="newAjuste" data-id="' + esc(p.id) + '">Ajustar</button></div></div></article>';
+}
+/* Inventario: solo perfumes, por grupos. «Los que tengo» son los que están físicamente (sellados o abiertos). */
+const GRUPOS_INV = [['dh', 'Diseñador hombre', 'Diseñador', 'Hombre'], ['dm', 'Diseñador mujer', 'Diseñador', 'Mujer'], ['ah', 'Árabe hombre', 'Árabe', 'Hombre'], ['am', 'Árabe mujer', 'Árabe', 'Mujer'], ['ni', 'Nicho', 'Nicho', '']];
+const enGrupo = (p, g) => p.tipo === g[2] && (!g[3] || p.genero === g[3]);
+function invList() {
+  const EX = existencias(), fis = p => { const e = EX[p.id]; return e.sellados > 0 || e.ml >= 5 || e.falta > 0; }, q = norm(S.qInv);
+  const ps = S.perfumes.filter(p => p.estado !== 'INACTIVO' && (!q || norm(nombreP(p) + ' ' + (p.conc || '')).includes(q))).sort(cmpN);
+  const cards = l => '<div class="cols">' + l.map(p => tarjetaInv(p, EX)).join('') + '</div>';
+  const filas = l => '<div class="card flat">' + l.map(p => '<button class="row" type="button" data-act="editPerfume" data-id="' + esc(p.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + esc(p.conc || '') + ' · ' + mlFrasco(p) + ' ml</div></span><span class="r"><span class="chip">' + (p.publicar ? webEstado(p)[0] : 'Oculto') + '</span></span></button>').join('') + '</div>';
+  const k = q ? '' : (S.invG || 'tengo'), out = [];
+  if (k === 'tengo') {
+    GRUPOS_INV.forEach(g => { const l = ps.filter(p => enGrupo(p, g) && fis(p)); if (l.length) out.push(cabSec(g[1], plur(l.length, 'perfume', 'perfumes')) + cards(l)); });
+    const o = ps.filter(p => fis(p) && !GRUPOS_INV.some(g => enGrupo(p, g))); if (o.length) out.push(cabSec('Sin clasificar', '') + cards(o));
+    return out.join('') || '<div class="card empty"><b>No tienes perfumes en existencia</b>Los que compres salen aquí.</div>';
+  }
+  const l = q ? ps : ps.filter(p => enGrupo(p, GRUPOS_INV.find(g => g[0] === k))), si = l.filter(fis), no = l.filter(p => !fis(p));
+  if (!l.length) return '<div class="card empty"><b>Sin resultados</b>Prueba con otro nombre.</div>';
+  return (si.length ? cabSec('Los que tengo', plur(si.length, 'perfume', 'perfumes')) + cards(si) : '') + (no.length ? cabSec('Bajo pedido', plur(no.length, 'perfume', 'perfumes')) + filas(no) : '');
+}
 VIEWS.inventario = function () {
-  const ps = S.perfumes.filter(p => p.estado !== 'INACTIVO');
-  const val = sum(ps, p => D[p.id].valor);
-  const bajos = ps.filter(p => ['Agotado', 'Por agotarse', 'Revisar stock'].includes(stockInfo(p).label)).length;
-  const sorted = ps.slice().sort((a, b) => ORDEN_STOCK[stockInfo(a).label] - ORDEN_STOCK[stockInfo(b).label] || cmpN(a, b));
-  const EX = existencias();
-  const tarjeta = p => {
-    const s = D[p.id], si = stockInfo(p), e = EX[p.id], w = webEstado(p);
-    return '<article class="card item">' + thumb(p, true) + '<div class="stock"><div class="hd"><div><div class="mk">' + esc(p.marca) + '</div><div class="nm">' + esc(p.modelo) + '</div><div style="font-size:12.5px;color:var(--muted)">' + esc(p.conc || '') + '</div></div><span class="chip ' + si.cls + '">' + si.label + '</span></div>' +
-      lineasStock(p, e) +
-      '<div style="font-size:12.5px;color:var(--muted)">' + (e.falta ? 'Vendiste más de lo que tienes: te falta comprar ' + e.falta + (e.falta === 1 ? ' frasco.' : ' frascos.') : e.ml >= 5 ? 'Te quedan ' + e.d5 + ' decants de 5 ml o ' + e.d10 + ' de 10 ml.' : e.sellados ? 'Sin abrir para decants. Si abres uno salen ' + Math.floor(mlFrasco(p) / 5) + ' de 5 ml o ' + Math.floor(mlFrasco(p) / 10) + ' de 10 ml.' : 'No te queda nada: se compra cuando lo pidan.') + '</div>' +
-      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="chip ' + w[1] + '">' + w[0] + '</span><span class="code">Costo $' + s.costoMl.toFixed(3) + '/ml</span></div>' +
-      '<div class="acts"><button class="btn small" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + ic('plus') + 'Compra</button>' + (e.sellados ? '<button class="btn ghost small" type="button" data-act="abrirFrasco" data-id="' + esc(p.id) + '">Abrir para decants</button>' : '') + (e.abiertos > e.usados ? '<button class="btn ghost small" type="button" data-act="cerrarFrasco" data-id="' + esc(p.id) + '">Volver a sellado</button>' : '') + '<button class="btn ghost small" type="button" data-act="newAjuste" data-id="' + esc(p.id) + '">Ajustar</button></div></div></article>';
-  };
-  const con = sorted.filter(p => D[p.id].ent > 0), sin = sorted.filter(p => !(D[p.id].ent > 0)).sort((a, b) => cmpN(a, b));
-  const cards = con.map(tarjeta).join('');
-  const compras = S.compras.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || String(b.id).localeCompare(String(a.id)));
-  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Inventario</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Ingresar perfume</button></div>' +
-    '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + sum(con, p => EX[p.id].sellados) + '</b><i>listos para vender completos</i></div><div class="kpi"><small>Abiertos para decants</small><b>' + con.filter(p => EX[p.id].ml >= 5).length + '</b><i>' + nf1(sum(con, p => EX[p.id].ml)) + ' ml por vender</i></div><div class="kpi"><small>Valor al costo</small><b>' + money(val) + '</b><i>de lo que tienes</i></div><div class="kpi"><small>Con alerta</small><b>' + bajos + '</b><i>agotados o por agotarse</i></div></div>' +
-    invAtajos() + '<h2 class="sec">Perfumes en existencia</h2>' + (cards ? '<div class="cols">' + cards + '</div>' : '<div class="card empty"><b>Sin compras todavía</b>Los perfumes que compres salen aquí.</div>') +
-    (sin.length ? '<details class="fold" id="inv-sin" style="margin-top:14px"><summary><span>Bajo pedido, sin compras</span><span class="code">' + sin.length + '</span></summary><div style="padding:0"><div class="card flat" style="border:0">' + sin.map(p => '<button class="row" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + thumb(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + esc(p.conc || '') + '</div></span><span class="r"><span class="chip ' + (inmWeb(p) && p.publicar ? 'bad' : '') + '">' + webEstado(p)[0] + '</span><span class="code">+ Compra</span></span></button>').join('') + '</div></div></details>' : '') +
-    frascosVendidosHTML() +
-    '<details class="fold" id="inv-compras" style="margin-top:16px"><summary><span>Compras registradas</span><span class="code">' + compras.length + '</span></summary><div style="padding:0">' +
-    (compras.length ? '<div class="card flat" style="border:0">' + compras.map(c => {
-      const p = perfumeById(c.perfumeId), tot = num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros);
-      return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span class="thumb" style="width:42px;height:42px">' + (p && fotoVista(p) ? '<img alt="" src="' + esc(fotoVista(p)) + '">' : ic('vial')) + '</span><span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot) + '</span></span></button>';
-    }).join('') + '</div>' : '<div class="card empty"><b>Aún no registras compras</b>Cada compra suma ml al stock y define el costo real por ml.</div>') + '</div></details>';
+  const ps = S.perfumes.filter(p => p.estado !== 'INACTIVO'), EX = existencias(), fis = p => { const e = EX[p.id]; return e.sellados > 0 || e.ml >= 5 || e.falta > 0; };
+  const k = S.invG || 'tengo', tile = (id, t, n, s) => '<button type="button" class="invg" data-act="invG" data-k="' + id + '" aria-pressed="' + (k === id) + '"><b>' + t + '</b><small>' + n + (s ? ' · ' + s : '') + '</small></button>';
+  return '<h1 style="font:500 28px var(--display)">Inventario</h1>' +
+    '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><small>Sellados</small><b>' + sum(ps, p => EX[p.id].sellados) + '</b><i>frascos</i></div><div class="kpi"><small>Abiertos</small><b>' + ps.filter(p => EX[p.id].ml >= 5).length + '</b><i>' + nf1(sum(ps, p => EX[p.id].ml)) + ' ml</i></div><div class="kpi"><small>Valor</small><b>$' + Math.round(sum(ps, p => D[p.id].valor)).toLocaleString('en-US') + '</b><i>al costo</i></div></div>' +
+    '<div class="invgs" role="group" aria-label="Grupo de perfumes">' + tile('tengo', 'Los que tengo', plur(ps.filter(fis).length, 'perfume', 'perfumes')) + GRUPOS_INV.map(g => { const l = ps.filter(p => enGrupo(p, g)), n = l.filter(fis).length; return tile(g[0], g[1], l.length, n ? 'tengo ' + n : ''); }).join('') + '</div>' +
+    '<input class="search" id="inv-q" type="search" placeholder="Buscar en todo el inventario" value="' + esc(S.qInv || '') + '" aria-label="Buscar en el inventario" style="margin:12px 0 4px">' +
+    '<div id="inv-list">' + invList() + '</div>';
 };
 
 /* ---------- Catálogo ---------- */
@@ -5483,6 +5530,8 @@ document.addEventListener('keydown', e => {
 /* ================= Acciones, eventos y arranque ================= */
 const ACT = {
   tab: el => goTab(el.dataset.k),
+  invG: el => { S.invG = el.dataset.k; S.qInv = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  ventaVer: el => { S.ventaVer = el.dataset.k; render(); },
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
   closeSheet,
   fPed: el => { S.fPed = el.dataset.k; render(); }, tPed: el => { S.tPed = el.dataset.k; if (S.fPed !== 'todos' && !S.pedidos.some(o => enTipo(o) && enFecha(o) && enEstado(o, S.fPed)) && S.pedidos.some(o => enTipo(o) && enFecha(o))) S.fPed = 'todos'; render(); },   // si en ese estado no hay pedidos del tipo (las regalías ya nacen entregadas), se muestran todos
@@ -5611,6 +5660,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetOpen)
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.id === 'ped-q') { S.qPed = el.value; $('#ped-list').innerHTML = pedList(); return; }
+  if (el.id === 'inv-q') { S.qInv = el.value; $('#inv-list').innerHTML = invList(); return; }
   if (el.id === 'cat-q') { S.qCat = el.value; $('#cat-list').innerHTML = catList(); return; }
   if (el.id === 'of-clibus') { cliBuscar(); return; }
   if (el.id === 'cli-q') { S.qCli = el.value; $('#cli-list').innerHTML = cliList(); return; }
