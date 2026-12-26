@@ -1319,9 +1319,7 @@ VIEWS.inicio = function () {
     '<button class="qbtn" type="button" data-act="openIngreso">' + ic('box') + 'Ingresar perfume</button>' +
     '<button class="qbtn" type="button" data-act="openSync">' + ic('cloud') + 'Actualizar página</button>' +
     '</div>' +
-    '<h2 class="sec">Por atender</h2>' +
-    (atender.length ? '<div class="card flat">' + atender.slice(0, 6).map(o => orderRow(o)).join('') + (atender.length > 6 ? '<button class="row" type="button" data-act="goTab" data-k="pedidos" style="grid-template-columns:1fr auto"><span class="t">Ver los ' + atender.length + ' pedidos</span>' + ic('chevron') + '</button>' : '') + '</div>'
-      : '<div class="card empty"><b>Todo al día</b>No tienes pedidos nuevos ni por confirmar.</div>') +
+    (atender.length ? '<h2 class="sec">Por atender</h2><div class="card flat">' + atender.slice(0, 6).map(o => orderRow(o)).join('') + (atender.length > 6 ? '<button class="row" type="button" data-act="goTab" data-k="pedidos" style="grid-template-columns:1fr auto"><span class="t">Ver los ' + atender.length + ' pedidos</span>' + ic('chevron') + '</button>' : '') + '</div>' : '') +
     alertasHTML();
 };
 
