@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T17:12:53Z",
+"actualizado": "2026-12-26T20:27:27Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -9,7 +9,7 @@ window.ELIXIR_CATALOGO = {
 "perfumes": [
 {"id":"PF-040","sku":"ELX-AFN-040","marca":"Afnan","modelo":"9AM Dive","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-040-ed1f9771.webp"},
 {"id":"PF-067","sku":"ELX-AFN-067","marca":"Afnan","modelo":"9AM Pour Femme","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9}},
-{"id":"PF-069","sku":"ELX-AFN-069","marca":"Afnan","modelo":"9PM","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1},
+{"id":"PF-069","sku":"ELX-AFN-069","marca":"Afnan","modelo":"9PM","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7}},
 {"id":"PF-026","sku":"ELX-AFN-026","marca":"Afnan","modelo":"9PM Elixir","conc":"Elixir","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-026-91c41167.webp"},
 {"id":"PF-049","sku":"ELX-AFN-049","marca":"Afnan","modelo":"9PM Night Out","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"inm":1,"foto":"fotos/PF-049-fb5b63c3.webp"},
 {"id":"PF-066","sku":"ELX-AFN-066","marca":"Afnan","modelo":"9PM Pour Femme","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9}},
@@ -55,9 +55,9 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-008","sku":"ELX-PAC-008","marca":"Paco Rabanne","modelo":"1 Million Black","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"inm":1,"mes":1,"foto":"fotos/PF-008-52c6cb20.webp"},
 {"id":"PF-019","sku":"ELX-PAC-019","marca":"Paco Rabanne","modelo":"1 Million Royal","conc":"Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":8,"10":15},"inm":1,"foto":"fotos/PF-019-188182a6.webp"},
 {"id":"PF-017","sku":"ELX-PAC-017","marca":"Paco Rabanne","modelo":"Victory","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":7,"10":12},"foto":"fotos/PF-017-f8a87712.webp"},
-{"id":"PF-022","sku":"ELX-RAS-022","marca":"Rasasi","modelo":"Elixir","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-022-25cae7ab.webp"},
 {"id":"PF-031","sku":"ELX-RAS-031","marca":"Rasasi","modelo":"Hawas Black","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-031-542237af.webp"},
 {"id":"PF-042","sku":"ELX-RAS-042","marca":"Rasasi","modelo":"Hawas Diva","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"inm":1,"foto":"fotos/PF-042-45a322c2.webp"},
+{"id":"PF-022","sku":"ELX-RAS-022","marca":"Rasasi","modelo":"Hawas Elixir","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-022-25cae7ab.webp"},
 {"id":"PF-027","sku":"ELX-RAS-027","marca":"Rasasi","modelo":"Hawas Ice","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1,"foto":"fotos/PF-027-739e16e9.webp"},
 {"id":"PF-005","sku":"ELX-RAS-001","marca":"Rasasi","modelo":"Hawas Ice Freeze","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":6,"10":11},"inm":1},
 {"id":"PF-063","sku":"ELX-RAS-063","marca":"Rasasi","modelo":"Hawas Malib\u00fa","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-063-Fmxcvywn.jpg"},
@@ -65,7 +65,7 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-062","sku":"ELX-RAS-062","marca":"Rasasi","modelo":"Hawas Tropical","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-062-Fmxcvwm0.jpg"},
 {"id":"PF-002","sku":"ELX-VAL-001","marca":"Valentino","modelo":"Born in Roma Intense","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":10,"10":19},"inm":1,"mes":1},
 {"id":"PF-061","sku":"ELX-VAL-061","marca":"Valentino","modelo":"Donna Born in Roma","conc":"Eau de Parfum","genero":"Mujer","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":17},"foto":"fotos/PF-061-31702a57.webp"},
-{"id":"PF-003","sku":"ELX-VERS-001","marca":"Versace","modelo":"Eros - EDP","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":15},"inm":1}
+{"id":"PF-003","sku":"ELX-VERS-001","marca":"Versace","modelo":"Eros","conc":"Eau de Parfum","genero":"Hombre","tipo":"Dise\u00f1ador","ml":100,"precios":{"5":9,"10":15},"inm":1}
 ],
 "packs": [ {"id":"promo5","cat":null,"nombre":"Promo Elixir Pack - Decants 5ml","niveles":[{"min":3,"muestras":1}],"ml":5,"regalo":2,"desc":1,"ids":["PF-004","PF-003","PF-008","PF-011","PF-002"]} ]
 };

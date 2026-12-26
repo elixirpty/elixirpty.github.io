@@ -986,7 +986,7 @@ function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' +
 function fotoSrc(p) { return (p && (p.fotoUrl || (typeof BASE_FOTOS !== 'undefined' && BASE_FOTOS[p.id]))) || ''; }
 // En el panel los perfumes van recortados sobre fondo blanco (img/inventario/PF-xxx.webp, 360×480); el fondo negro con vetas doradas es solo para la página web.
 // Si un perfume no está en esta lista se usa la foto que se subió desde el panel.
-const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 078'.split(' ').map(n => 'PF-' + n));
+const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 078 082'.split(' ').map(n => 'PF-' + n));
 function fotoVista(p) { return p && FOTO_BLANCA.has(p.id) ? '/img/inventario/' + p.id + '.webp?v=1' : fotoSrc(p); }
 function thumb(p, big, raw) { const src = raw ? fotoSrc(p) : fotoVista(p); return '<span class="thumb' + (big ? ' big' : '') + '">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : ic('vial')) + '</span>'; }
 const uid = pre => pre + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -1393,7 +1393,7 @@ VIEWS.inventario = function () {
   const sorted = ps.slice().sort((a, b) => ORDEN_STOCK[stockInfo(a).label] - ORDEN_STOCK[stockInfo(b).label] || nombreP(a).localeCompare(nombreP(b)));
   const cards = sorted.map(p => {
     const s = D[p.id], si = stockInfo(p);
-    return '<article class="card item">' + thumb(p, true) + '<div class="stock"><div class="hd"><div><div class="mk">' + esc(p.marca) + '</div><div class="nm">' + esc(p.modelo) + '</div></div><span class="chip ' + si.cls + '">' + si.label + '</span></div>' +
+    return '<article class="card item">' + thumb(p, true) + '<div class="stock"><div class="hd"><div><div class="mk">' + esc(p.marca) + '</div><div class="nm">' + esc(p.modelo) + '</div><div style="font-size:12.5px;color:var(--muted)">' + esc(p.conc || '') + '</div></div><span class="chip ' + si.cls + '">' + si.label + '</span></div>' +
       '<div class="meter ' + si.tone + '"><i style="width:' + si.pct + '%"></i></div>' +
       '<div class="nums"><div><small>Disponible</small>' + (s.ent > 0 ? Math.round(s.stock * 10) / 10 + ' ml' : '—') + '</div><div><small>≈ Decants 10 ml</small>' + (s.ent > 0 ? Math.max(0, Math.floor(s.stock / 10)) : '—') + '</div><div><small>Costo por ml</small>' + '$' + s.costoMl.toFixed(3) + '</div></div>' +
       '<div class="acts"><button class="btn small" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + ic('plus') + 'Compra</button><button class="btn ghost small" type="button" data-act="newAjuste" data-id="' + esc(p.id) + '">Ajustar stock</button></div></div></article>';
@@ -1415,7 +1415,7 @@ function filaPerfume(p) {
     const m10 = margenDe(p, 10), pr = p.precios || {};
     const ago = agotadoKeys(p), todo = agotadoTotal(p), enWeb = p.publicar && p.estado !== 'INACTIVO';
     const chipP = (ml, lbl) => { const v = num(pr[ml]); if (!v) return ''; const m = margenDe(p, ml); return '<span class="' + (ago.indexOf(ml) !== -1 ? 'out' : (m != null && m < cfg.margenMin ? 'low' : '')) + '">' + lbl + ' ' + money(v) + '</span>'; };
-    return '<button class="row" type="button" data-act="editPerfume" data-id="' + esc(p.id) + '">' + thumb(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div>' + (p.sku ? '<div class="s"><span class="code">' + esc(p.sku) + '</span></div>' : '') + '<div class="prices">' + chipP(5, '5 ml') + chipP(10, '10 ml') + chipP(100, 'Frasco') + (!num(pr[5]) && !num(pr[10]) && !num(pr[100]) ? '<span class="low">Sin precio</span>' : '') + '</div></span>' +
+    return '<button class="row" type="button" data-act="editPerfume" data-id="' + esc(p.id) + '">' + thumb(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + esc(p.conc || '') + (p.sku ? ' · <span class="code">' + esc(p.sku) + '</span>' : '') + '</div>' + '<div class="prices">' + chipP(5, '5 ml') + chipP(10, '10 ml') + chipP(100, 'Frasco') + (!num(pr[5]) && !num(pr[10]) && !num(pr[100]) ? '<span class="low">Sin precio</span>' : '') + '</div></span>' +
       '<span class="r">' + (enPromo(p.id) ? '<span class="chip acc">Promo</span>' : '') + (enWeb && p.mes === true ? '<span class="chip">★ Del mes ' + (listaMes().findIndex(x => x.id === p.id) + 1) + '</span>' : '') + (enWeb && !todo ? (inmWeb(p) ? '<span class="chip info">Inmediata</span>' : '<span class="chip">Bajo pedido</span>') : '') + (enWeb && todo ? '<span class="chip bad">Agotado</span>' : '<span class="chip ' + (enWeb ? 'ok' : '') + '">' + (enWeb ? 'En la página' : 'Oculto') + '</span>') + (m10 != null ? '<span class="code">Margen ' + pct(m10) + '</span>' : '') + '</span></button>';
   }
 /* Catálogo ordenado: categoría (Árabes, Diseñadores, Nicho) y dentro, género (Hombres, Mujeres) */
