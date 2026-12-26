@@ -214,7 +214,14 @@ button.row:hover{background:color-mix(in srgb,var(--surface2) 55%,transparent)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
-.nums.exnums{grid-template-columns:repeat(2,1fr);display:grid;gap:8px 14px}
+.lsts{display:grid;gap:9px;margin:4px 0 2px}
+.lst{display:grid;grid-template-columns:58px 1fr 62px;gap:9px;align-items:center;font-size:12.5px}
+.lst>span:first-child{color:var(--muted);font-weight:600}
+.lst b{text-align:right;font-weight:700;white-space:nowrap}.lst b small{font-weight:500;color:var(--muted)}
+.lst-b{display:flex;gap:2px;height:10px}
+.lst-b i{flex:1;min-width:1px;border-radius:2px;background:rgba(150,140,120,.28)}
+.lst-b i.on{background:var(--ok)}.lst.low .lst-b i.on{background:var(--accent)}
+.lst.off{opacity:.6}.lst.cero b{color:var(--muted)}
 details.fold{border:1px solid var(--line);border-radius:14px;background:var(--bg)}
 details.fold>summary{padding:12px 14px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}
 details.fold>summary::-webkit-details-marker{display:none}
@@ -835,13 +842,13 @@ function sinStock(p) {
   const pr = p.precios || {}, s = D[p.id];
   return !!s && s.ent > 0 && [5, 10].some(k => num(pr[k]) > 0 && s.stock < mlReal(p, k));
 }
-/* «Entrega inmediata» en la página: interruptor encendido y con stock. Si se acaba, sale «Bajo pedido» sin tocar nada; al registrar la compra, vuelve. */
-const inmWeb = p => p.inmediata === true && !sinStock(p);
+/* «Entrega inmediata» en la página: solo lo que Yoshel tiene físicamente (compra registrada y ml suficientes para sus decants). Todo lo demás sale «Bajo pedido». */
+const inmWeb = p => !!D[p.id] && D[p.id].ent > 0 && !sinStock(p);
 function agotadoTotal(p) { const ks = [5, 10].filter(k => num((p.precios || {})[k]) > 0); return ks.length > 0 && agotadoKeys(p).length === ks.length; }
 /* Firma de lo agotado en la página publicada (la misma cuenta la hace sync_catalogo.py): si cambia, la página queda desactualizada. */
 function dispSig() {
   return S.perfumes.filter(p => p.publicar && p.estado === 'ACTIVO').sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-    .map(p => { const k = agotadoKeys(p); return k.length ? p.id + '=' + k.join('.') : (p.inmediata === true && !inmWeb(p) ? p.id + '=bp' : ''); }).filter(Boolean).join('|');
+    .map(p => { const k = agotadoKeys(p); return k.length ? p.id + '=' + k.join('.') : (inmWeb(p) ? p.id + '=in' : ''); }).filter(Boolean).join('|');
 }
 /* ---- Insumos (frascos, cajas, stickers…): stock que se descuenta solo con cada pedido y costo real por unidad ---- */
 const MAT_USO = { m2:'u2', d5:'u5', d10:'u10', frasco:'uFr' };
@@ -991,7 +998,8 @@ function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' +
 function fotoSrc(p) { return (p && (p.fotoUrl || (typeof BASE_FOTOS !== 'undefined' && BASE_FOTOS[p.id]))) || ''; }
 // En el panel los perfumes van recortados sobre fondo blanco (img/inventario/PF-xxx.webp, 360×480); el fondo negro con vetas doradas es solo para la página web.
 // Si un perfume no está en esta lista se usa la foto que se subió desde el panel.
-const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 078 079 080 082 083 084 085 086 087 088 089 090 091 092 093 094 095 096 097 098 099 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205'.split(' ').map(n => 'PF-' + n));
+const FOTO_BLANCA = new Set('001 002 003 004 005 006 007 008 009 010 011 012 013 015 016 017 018 019 020 021 022 023 024 025 026 027 028 029 030 031 032 033 034 035 036 037 038 039 040 041 042 043 044 046 047 048 049 050 051 052 053 054 055 056 057 058 059 060 061 062 063 064 065 066 067 068 069 070 071 072 073 074 075 076 078 079 080 082 083 084 085 086 087 088 089 090 091 092 093'.split(' ').map(n => 'PF-' + n));
+for (let n = 94; n <= 397; n++) FOTO_BLANCA.add('PF-' + String(n).padStart(3, '0'));
 function fotoVista(p) { return p && FOTO_BLANCA.has(p.id) ? '/img/inventario/' + p.id + '.webp?v=1' : fotoSrc(p); }
 function thumb(p, big, raw) { const src = raw ? fotoSrc(p) : fotoVista(p); return '<span class="thumb' + (big ? ' big' : '') + '">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : ic('vial')) + '</span>'; }
 const uid = pre => pre + '-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
@@ -1442,16 +1450,22 @@ function existencias() {
     const s = D[p.id], tam = mlFrasco(p), usados = ab[p.id] || 0, abiertos = Math.max(usados, num(p.frascosAbiertos));
     const libres = (cp[p.id] || 0) - num(s.ven[100]) - abiertos;
     const sellados = Math.max(0, Math.min(libres, Math.floor((s.stock + 0.001) / tam))), ml = cp[p.id] ? Math.max(0, r2(s.stock - sellados * tam)) : 0;
-    ex[p.id] = { sellados, ml, d5:Math.floor(ml / 5), d10:Math.floor(ml / 10), usados, abiertos, falta:cp[p.id] && s.stock < 0 ? Math.max(1, Math.ceil(-s.stock / tam)) : 0 };
+    ex[p.id] = { comprados:cp[p.id] || 0, sellados, ml, d5:Math.floor(ml / 5), d10:Math.floor(ml / 10), usados, abiertos, falta:cp[p.id] && s.stock < 0 ? Math.max(1, Math.ceil(-s.stock / tam)) : 0 };
   });
   return ex;
+}
+/* Tres líneas por perfume: decants de 5 ml, decants de 10 ml y frascos sellados. Cada rayita es una unidad; las de decants quedan apagadas mientras no se abra un frasco. */
+function lineasStock(p, e) {
+  const tam = mlFrasco(p), abierto = e.ml >= 5, fr = Math.max(1, Math.ceil(e.ml / tam));
+  const lin = (t, n, de, off) => { const max = Math.max(1, de, n); return '<div class="lst' + (off ? ' off' : n ? (n / max <= 0.25 && max > 3 ? ' low' : '') : ' cero') + '"><span>' + t + '</span><span class="lst-b" aria-hidden="true">' + Array.from({ length:Math.min(max, 40) }, (_, k) => '<i' + (!off && k < n ? ' class="on"' : '') + '></i>').join('') + '</span><b>' + (off ? '0' : n) + (off ? '' : '<small> de ' + max + '</small>') + '</b></div>'; };
+  return '<div class="lsts">' + lin('5 ml', e.d5, Math.floor(tam * fr / 5), !abierto) + lin('10 ml', e.d10, Math.floor(tam * fr / 10), !abierto) + lin('Sellados', e.sellados, e.comprados, false) + '</div>';
 }
 const webEstado = p => !(p.publicar && p.estado !== 'INACTIVO') ? ['No está en la web', ''] : agotadoTotal(p) ? ['Web: agotado', 'bad'] : inmWeb(p) ? ['Web: entrega inmediata', 'info'] : ['Web: bajo pedido', ''];
 async function abrirFrasco(id) {
   const p = perfumeById(id), e = p && existencias()[id]; if (!e || e.sellados < 1) return toast('No hay frascos sellados de este perfume.');
   const conPrecio = [5, 10].some(k => num(p.precios && p.precios[k]) > 0);
-  const n = Object.assign({}, p, { frascosAbiertos:e.abiertos + 1, inmediata:true }); if (conPrecio && p.estado !== 'INACTIVO') n.publicar = true;
-  const web = conPrecio && (p.publicar !== n.publicar || !inmWeb(p));
+  const n = Object.assign({}, p, { frascosAbiertos:e.abiertos + 1 }); if (conPrecio && p.estado !== 'INACTIVO') n.publicar = true;
+  const web = conPrecio && p.publicar !== n.publicar;
   if (!await saveDoc('perfumes', n)) return;
   if (web) await saveCfg(touch());
   toast(conPrecio ? 'Frasco abierto: ya puedes vender sus decants.' + (web ? ' Falta actualizar la página.' : '') : 'Frasco abierto. Ponle precio de decant para que salga en la página.');
@@ -1469,9 +1483,8 @@ VIEWS.inventario = function () {
   const tarjeta = p => {
     const s = D[p.id], si = stockInfo(p), e = EX[p.id], w = webEstado(p);
     return '<article class="card item">' + thumb(p, true) + '<div class="stock"><div class="hd"><div><div class="mk">' + esc(p.marca) + '</div><div class="nm">' + esc(p.modelo) + '</div><div style="font-size:12.5px;color:var(--muted)">' + esc(p.conc || '') + '</div></div><span class="chip ' + si.cls + '">' + si.label + '</span></div>' +
-      '<div class="meter ' + si.tone + '"><i style="width:' + si.pct + '%"></i></div>' +
-      '<div class="nums exnums"><div><small>Sellados</small>' + e.sellados + '</div><div><small>Abierto</small>' + (e.ml > 0 ? nf1(e.ml) + ' ml' : '—') + '</div><div><small>Decants 5 ml</small>' + (e.ml > 0 ? e.d5 : '—') + '</div><div><small>Decants 10 ml</small>' + (e.ml > 0 ? e.d10 : '—') + '</div></div>' +
-      '<div style="font-size:12.5px;color:var(--muted)">' + (e.falta ? 'Vendiste más de lo que tienes: te falta comprar ' + e.falta + (e.falta === 1 ? ' frasco.' : ' frascos.') : e.ml >= 5 ? 'Te quedan ' + e.d5 + ' decants de 5 ml o ' + e.d10 + ' de 10 ml.' : e.sellados ? 'Sin abrir. Si abres uno salen ' + Math.floor(mlFrasco(p) / 5) + ' de 5 ml o ' + Math.floor(mlFrasco(p) / 10) + ' de 10 ml.' : 'No te queda nada: se compra cuando lo pidan.') + '</div>' +
+      lineasStock(p, e) +
+      '<div style="font-size:12.5px;color:var(--muted)">' + (e.falta ? 'Vendiste más de lo que tienes: te falta comprar ' + e.falta + (e.falta === 1 ? ' frasco.' : ' frascos.') : e.ml >= 5 ? 'Te quedan ' + e.d5 + ' decants de 5 ml o ' + e.d10 + ' de 10 ml.' : e.sellados ? 'Sin abrir para decants. Si abres uno salen ' + Math.floor(mlFrasco(p) / 5) + ' de 5 ml o ' + Math.floor(mlFrasco(p) / 10) + ' de 10 ml.' : 'No te queda nada: se compra cuando lo pidan.') + '</div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="chip ' + w[1] + '">' + w[0] + '</span><span class="code">Costo $' + s.costoMl.toFixed(3) + '/ml</span></div>' +
       '<div class="acts"><button class="btn small" type="button" data-act="newCompra" data-id="' + esc(p.id) + '">' + ic('plus') + 'Compra</button>' + (e.sellados ? '<button class="btn ghost small" type="button" data-act="abrirFrasco" data-id="' + esc(p.id) + '">Abrir para decants</button>' : '') + (e.abiertos > e.usados ? '<button class="btn ghost small" type="button" data-act="cerrarFrasco" data-id="' + esc(p.id) + '">Volver a sellado</button>' : '') + '<button class="btn ghost small" type="button" data-act="newAjuste" data-id="' + esc(p.id) + '">Ajustar</button></div></div></article>';
   };
@@ -2180,10 +2193,9 @@ function openPerfume(id, pre) {
     <label class="fld"><span>Etiqueta en la página</span><select id="pf-etq" data-f="etiqueta">${opt('', 'Ninguna', !d.etiqueta)}${opt('Nuevo', 'Nuevo', d.etiqueta === 'Nuevo')}${opt('Más vendido', 'Más vendido', d.etiqueta === 'Más vendido')}</select></label>
     <label class="sw"><input type="checkbox" id="pf-mes" data-f="mes"${d.mes === true ? ' checked' : ''}><span>Perfume del mes (portada de la página)</span></label>
     <small style="color:var(--muted);margin-top:-6px">Salen hasta 3 en la primera página, con su foto. Solo se muestran si el perfume está en la página. El orden lo cambias en Catálogo → Orden en la página.</small>
-    <label class="sw"><input type="checkbox" id="pf-inm" data-f="inmediata"${d.inmediata === true ? ' checked' : ''}><span>Entrega inmediata (lo tengo en mano)</span></label>
     ${packsConIds().length ? `<label class="sw"><input type="checkbox" id="pf-promo"${enPromo(d.id) ? ' checked' : ''}><span>En la Promo Elixir Pack</span></label>
     <small style="color:var(--muted);margin-top:-6px">Encendido: el perfume entra en la promo y la página le pone «Incluido en la Promo Elixir Pack». Apagado: sale de la promo.</small>` : ''}
-    <small style="color:var(--muted);margin-top:-6px">Encendido: la página lo muestra como «Entrega inmediata». Apagado: sale como «Bajo pedido · 2 a 4 días», para que tengas tiempo de comprarlo. Si se te acaba el stock, pasa solo a «Bajo pedido».</small>
+    <small style="color:var(--muted);margin-top:-6px">La página dice «Entrega inmediata» solo si tienes el perfume (compra registrada y con stock). Si no, sale «Bajo pedido · 2 a 4 días».</small>
     <label class="sw"><input type="checkbox" id="pf-agot" data-f="agotado"${d.agotado === true ? ' checked' : ''}><span>Marcar como agotado: nadie lo puede pedir (cinta SOLD OUT)</span></label>
     <small style="color:var(--muted);margin-top:-6px">Se pone solo cuando tus ml en stock no alcanzan para un tamaño (si ya registraste compras de este perfume). Usa este interruptor para forzarlo, por ejemplo si se acabó y aún no lo registras.</small>
     <label class="fld"><span>Estado</span><select id="pf-estado" data-f="estado">${opt('ACTIVO', 'Activo', d.estado !== 'INACTIVO')}${opt('INACTIVO', 'Inactivo (no se vende)', d.estado === 'INACTIVO')}</select></label>
@@ -2202,11 +2214,11 @@ async function savePerfume() {
   if (!d.marca) return showErr(mm.marcaOtra ? 'Escribe la marca.' : 'Elige la marca.', mm.marcaOtra ? 'pf-marca-otra' : 'pf-marca');
   if (!d.modelo) return showErr(mm.modeloOtra ? 'Escribe el modelo.' : 'Elige el modelo.', mm.modeloOtra ? 'pf-modelo-otra' : 'pf-modelo');
   const pr = {}; [5, 10, 100].forEach(ml => { const v = r2(num(val('pf-p' + ml))); if (v > 0) pr[ml] = v; });
-  const obj = Object.assign({}, d, { marca:d.marca, modelo:d.modelo, conc:val('pf-conc'), genero:val('pf-genero'), tipo:val('pf-tipo'), ml:num(val('pf-ml')) || 100, costoRef:r2(num(val('pf-costo'))), mercado:r2(num(val('pf-mercado'))) || undefined, proveedor:val('pf-prov').trim(), precios:pr, publicar:$('#pf-pub').checked, agotado:$('#pf-agot').checked, inmediata:$('#pf-inm').checked, etiqueta:val('pf-etq'), mes:$('#pf-mes').checked, estado:val('pf-estado'), notas:val('pf-notas').trim() });
+  const obj = Object.assign({}, d, { marca:d.marca, modelo:d.modelo, conc:val('pf-conc'), genero:val('pf-genero'), tipo:val('pf-tipo'), ml:num(val('pf-ml')) || 100, costoRef:r2(num(val('pf-costo'))), mercado:r2(num(val('pf-mercado'))) || undefined, proveedor:val('pf-prov').trim(), precios:pr, publicar:$('#pf-pub').checked, agotado:$('#pf-agot').checked, etiqueta:val('pf-etq'), mes:$('#pf-mes').checked, estado:val('pf-estado'), notas:val('pf-notas').trim() });
   if (!obj.sku) obj.sku = 'ELX-' + obj.marca.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() + '-' + obj.id.replace(/\D/g, '');
   if (obj.publicar && !Object.keys(pr).length) return showErr('Para mostrarlo en la página, ponle al menos un precio.', 'pf-p10');
   if (obj.mes && obj.publicar && obj.estado === 'ACTIVO' && S.perfumes.filter(x => x.id !== obj.id && x.mes === true && x.publicar && x.estado === 'ACTIVO').length >= 3) return showErr('Ya hay 3 perfumes del mes. Quita uno antes de agregar otro.', 'pf-mes');
-  const keys = ['marca', 'modelo', 'conc', 'genero', 'tipo', 'ml', 'precios', 'publicar', 'agotado', 'inmediata', 'etiqueta', 'mes', 'estado', 'fotoId', 'fotoUrl', 'sku'];
+  const keys = ['marca', 'modelo', 'conc', 'genero', 'tipo', 'ml', 'precios', 'publicar', 'agotado', 'etiqueta', 'mes', 'estado', 'fotoId', 'fotoUrl', 'sku'];
   const cambio = !FORM.orig || keys.some(k => JSON.stringify(obj[k]) !== JSON.stringify(FORM.orig[k]));
   const ok = await saveDoc('perfumes', obj);
   // Botón «En la Promo Elixir Pack»: agrega o quita este perfume de los packs que tienen lista de perfumes
