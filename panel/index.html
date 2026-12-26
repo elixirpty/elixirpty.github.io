@@ -817,19 +817,23 @@ function stockInfo(p) {
 }
 /* Disponibilidad en la página: decants (5 y 10 ml) que ya no se pueden vender. El frasco completo no se publica (se consulta por WhatsApp).
    - Manual: el interruptor "Agotado" del perfume apaga todos.
-   - Automático: solo si el perfume tiene compras registradas y los ml en stock no alcanzan para ese tamaño. */
+   - Sin stock NO es agotado: Yoshel compra a medida que le piden, así que el perfume pasa solo a «Bajo pedido» (ver inmWeb). */
 function agotadoKeys(p) {
   const pr = p.precios || {}, ks = [5, 10].filter(k => num(pr[k]) > 0);
-  if (p.agotado === true) return ks;
-  const s = D[p.id];
-  if (!s || s.ent <= 0) return [];
-  return ks.filter(k => s.stock < mlReal(p, k));
+  return p.agotado === true ? ks : [];
 }
+/* Se acabó lo comprado: los ml en stock ya no alcanzan para alguno de sus decants (solo si tiene compras registradas). */
+function sinStock(p) {
+  const pr = p.precios || {}, s = D[p.id];
+  return !!s && s.ent > 0 && [5, 10].some(k => num(pr[k]) > 0 && s.stock < mlReal(p, k));
+}
+/* «Entrega inmediata» en la página: interruptor encendido y con stock. Si se acaba, sale «Bajo pedido» sin tocar nada; al registrar la compra, vuelve. */
+const inmWeb = p => p.inmediata === true && !sinStock(p);
 function agotadoTotal(p) { const ks = [5, 10].filter(k => num((p.precios || {})[k]) > 0); return ks.length > 0 && agotadoKeys(p).length === ks.length; }
 /* Firma de lo agotado en la página publicada (la misma cuenta la hace sync_catalogo.py): si cambia, la página queda desactualizada. */
 function dispSig() {
   return S.perfumes.filter(p => p.publicar && p.estado === 'ACTIVO').sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-    .map(p => { const k = agotadoKeys(p); return k.length ? p.id + '=' + k.join('.') : ''; }).filter(Boolean).join('|');
+    .map(p => { const k = agotadoKeys(p); return k.length ? p.id + '=' + k.join('.') : (p.inmediata === true && !inmWeb(p) ? p.id + '=bp' : ''); }).filter(Boolean).join('|');
 }
 /* ---- Insumos (frascos, cajas, stickers…): stock que se descuenta solo con cada pedido y costo real por unidad ---- */
 const MAT_USO = { m2:'u2', d5:'u5', d10:'u10', frasco:'uFr' };
@@ -1201,6 +1205,33 @@ function payLines(o) {
   if (o.estado === 'Cancelado') return t;
   return t + '<span class="pl"><i>Abonado</i><b>' + money(p.ab) + '</b></span>' + (p.ok ? '<span class="pl fin"><i>Saldo</i><b>Pagado</b></span>' : '<span class="pl due"><i>Saldo</i><b>' + money(p.saldo) + '</b></span>');
 }
+/* ---- Cobro por quincena: cada pedido puede llevar su fecha de cobro (o.cobro, el 15 o el 30; en febrero, el último día) ---- */
+function quincenas(n, desde) {
+  const out = [], d0 = desde || todayISO(); let y = +d0.slice(0, 4), m = +d0.slice(5, 7);
+  while (out.length < n) {
+    const mm = String(m).padStart(2, '0'), fin = Math.min(30, new Date(Date.UTC(y, m, 0)).getUTCDate());
+    [15, fin].forEach(d => { const f = y + '-' + mm + '-' + d; if (f >= d0 && out.length < n) out.push(f); });
+    if (++m > 12) { m = 1; y++; }
+  }
+  return out;
+}
+const fCobro = iso => +iso.slice(8, 10) + ' de ' + MESES[+iso.slice(5, 7) - 1];
+const conSaldo = () => S.pedidos.filter(o => o.estado !== 'Cancelado' && payInfo(o).saldo > 0.004);
+function cobroOpts(cur) {
+  const q = quincenas(4); if (isISO(cur) && !q.includes(cur)) q.unshift(cur);
+  return opt('', 'Sin fecha (paga al recibir)', !cur) + q.map(f => opt(f, 'El ' + fCobro(f), f === cur)).join('');
+}
+// Cuánto toca cobrar en cada quincena: atrasado, por fecha y sin fecha
+function cobroGrupos() {
+  const hoy = todayISO(), m = {};
+  conSaldo().forEach(o => { const k = isISO(o.cobro) ? (o.cobro < hoy ? '0' : o.cobro) : '9'; (m[k] = m[k] || []).push(o); });
+  return Object.keys(m).sort().map(k => ({ k, os:m[k].sort((a, b) => (a.cobro || a.fecha || '').localeCompare(b.cobro || b.fecha || '')), tot:r2(sum(m[k], o => payInfo(o).saldo)), lbl:k === '0' ? 'Atrasado' : k === '9' ? 'Sin fecha de cobro' : k === hoy ? 'Hoy, ' + fCobro(k) : 'El ' + fCobro(k) }));
+}
+function quincenaCard(ir) {
+  const g = cobroGrupos(); if (!g.length) return '';
+  return '<h2 class="sec">Cobros por quincena</h2><div class="card stack"><div class="totbox">' + g.map(x => '<div' + (x.k === '0' ? ' style="color:var(--bad)"' : '') + '><span>' + esc(x.lbl) + ' · ' + x.os.length + (x.os.length === 1 ? ' pedido' : ' pedidos') + '</span><b>' + money(x.tot) + '</b></div>').join('') + '</div>' +
+    (ir ? '<button class="btn line small" type="button" data-act="goTab" data-k="cobros">Ver a quién cobrarle</button>' : '') + '</div>';
+}
 function resumenItems(o) {
   const t = juntarPacks(o.items).map(i => { if (i.pack) return num(i.qty) + '× ' + packNom(i.pack); const p = perfumeById(i.perfumeId); if (p === REG) return 'Regalía'; return num(i.qty) + '× ' + (p ? p.modelo : '?') + ' ' + (num(i.ml) === 100 ? 'frasco ' + mlFrasco(p) : i.ml) + ' ml'; });
   return t.length > 2 ? t.slice(0, 2).join(', ') + ' +' + (t.length - 2) : t.join(', ');
@@ -1210,7 +1241,7 @@ function orderRow(o) {
   const ini = esc((o.nombre || '?').trim().charAt(0).toUpperCase()), llegada = recibidoTxt(o), n = numDia(o);
   return '<button class="row" type="button" data-act="openOrder" data-id="' + esc(o.id) + '">' +
     '<span class="avatar">' + ini + '</span>' +
-    '<span><div class="t">' + '<span class="qn">N.º ' + n + '</span>' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + esc(resumenItems(o)) + '</div><div class="s">' + esc(ent) + '</div>' + (llegada ? '<div class="s">Llegó ' + esc(llegada) + '</div>' : '') + '</span>' +
+    '<span><div class="t">' + '<span class="qn">N.º ' + n + '</span>' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + esc(resumenItems(o)) + '</div><div class="s">' + esc(ent) + '</div>' + (llegada ? '<div class="s">Llegó ' + esc(llegada) + '</div>' : '') + (isISO(o.cobro) && o.estado !== 'Cancelado' && !payInfo(o).ok ? '<div class="s"' + (o.cobro < todayISO() ? ' style="color:var(--bad)"' : '') + '>Se cobra el ' + fCobro(o.cobro) + '</div>' : '') + '</span>' +
     '<span class="r">' + payLines(o) + '<span style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">' + chipEstado(o) + chipPago(o) + '</span></span></button>';
 }
 const cmpEntrega = (a, b) => ((a.fechaEntrega || '9999') + (a.horaEntrega || '')).localeCompare((b.fechaEntrega || '9999') + (b.horaEntrega || '')) || cmpLlegada(a, b);
@@ -1256,7 +1287,7 @@ VIEWS.inicio = function () {
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
-    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + inversionCard() + metaCardHTML() +
+    '</div>' + tipoPanelHTML(gananciaTipos(pm), pendTipos(atender, cobrar), MESES[+hoy.slice(5, 7) - 1]) + quincenaCard(true) + inversionCard() + metaCardHTML() +
     '<div class="quick">' +
     '<button class="qbtn main" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button>' +
     '<button class="qbtn" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button>' +
@@ -1311,7 +1342,7 @@ function pedList() {
   const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
   return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">' + (asc ? 'Por fecha de llegada: primero el pedido más antiguo, que es el primero que hay que despachar.' : 'Por fecha: primero los pedidos más nuevos.') + '</div>' +
-    diasHTML(l);
+    (S.fPed === 'cobrar' ? quincenaCard(true) : '') + diasHTML(l);
 }
 function pedFiltrosHTML() {
   const enF = S.pedidos.filter(o => enFecha(o) && enTipo(o)), enD = S.pedidos.filter(enFecha), tp = S.tPed || 'todos';
@@ -1359,7 +1390,7 @@ function filaPerfume(p) {
     const ago = agotadoKeys(p), todo = agotadoTotal(p), enWeb = p.publicar && p.estado !== 'INACTIVO';
     const chipP = (ml, lbl) => { const v = num(pr[ml]); if (!v) return ''; const m = margenDe(p, ml); return '<span class="' + (ago.indexOf(ml) !== -1 ? 'out' : (m != null && m < cfg.margenMin ? 'low' : '')) + '">' + lbl + ' ' + money(v) + '</span>'; };
     return '<button class="row" type="button" data-act="editPerfume" data-id="' + esc(p.id) + '">' + thumb(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div>' + (p.sku ? '<div class="s"><span class="code">' + esc(p.sku) + '</span></div>' : '') + '<div class="prices">' + chipP(5, '5 ml') + chipP(10, '10 ml') + chipP(100, 'Frasco') + (!num(pr[5]) && !num(pr[10]) && !num(pr[100]) ? '<span class="low">Sin precio</span>' : '') + '</div></span>' +
-      '<span class="r">' + (enPromo(p.id) ? '<span class="chip acc">Promo</span>' : '') + (enWeb && p.mes === true ? '<span class="chip">★ Del mes ' + (listaMes().findIndex(x => x.id === p.id) + 1) + '</span>' : '') + (enWeb && !todo ? (p.inmediata === true ? '<span class="chip info">Inmediata</span>' : '<span class="chip">Bajo pedido</span>') : '') + (enWeb && todo ? '<span class="chip bad">Agotado</span>' : '<span class="chip ' + (enWeb ? 'ok' : '') + '">' + (enWeb ? 'En la página' : 'Oculto') + '</span>') + (m10 != null ? '<span class="code">Margen ' + pct(m10) + '</span>' : '') + '</span></button>';
+      '<span class="r">' + (enPromo(p.id) ? '<span class="chip acc">Promo</span>' : '') + (enWeb && p.mes === true ? '<span class="chip">★ Del mes ' + (listaMes().findIndex(x => x.id === p.id) + 1) + '</span>' : '') + (enWeb && !todo ? (inmWeb(p) ? '<span class="chip info">Inmediata</span>' : '<span class="chip">Bajo pedido</span>') : '') + (enWeb && todo ? '<span class="chip bad">Agotado</span>' : '<span class="chip ' + (enWeb ? 'ok' : '') + '">' + (enWeb ? 'En la página' : 'Oculto') + '</span>') + (m10 != null ? '<span class="code">Margen ' + pct(m10) + '</span>' : '') + '</span></button>';
   }
 /* Catálogo ordenado: categoría (Árabes, Diseñadores, Nicho) y dentro, género (Hombres, Mujeres) */
 const COL_CATS = [['Árabe', 'Perfumes Árabes'], ['Diseñador', 'Perfumes Diseñadores'], ['Nicho', 'Perfumes Nicho']];
@@ -1617,7 +1648,7 @@ function openOrder(id) {
   if (o.estado === 'Cancelado') acc += `<button class="btn ghost" type="button" data-act="setEstado" data-id="${esc(o.id)}" data-v="Nuevo">Reabrir pedido</button>`;
   if (o.estado !== 'Cancelado') acc += `<button class="btn line" type="button" data-act="openRecibo" data-id="${esc(o.id)}">${ic('receipt')}Recibo del pedido</button>`;
   if (o.estado === 'Nuevo' || o.estado === 'Confirmado') acc += `<button class="btn danger" type="button" data-act="askCancel">Cancelar pedido</button>`;
-  const pago = o.estado === 'Cancelado' ? '' : (saldo > 0.004 ? `<div class="card stack" style="background:var(--bg)"><div style="display:flex;justify-content:space-between;gap:10px"><b>Saldo por cobrar</b><b class="mono">${money(saldo)}</b></div><button class="btn" type="button" data-act="pagarTodo" data-id="${esc(o.id)}">Marcar pagado (${money(saldo)})</button><div style="display:flex;gap:8px"><label class="fld" style="flex:1"><span class="sr" style="position:absolute;left:-9999px">Abono</span><input id="abono" type="number" step="0.01" inputmode="decimal" placeholder="Abono en $"></label><button class="btn ghost" type="button" data-act="abonar" data-id="${esc(o.id)}">Registrar abono</button></div></div>` : `<div class="note ok">Pedido pagado por completo.</div>`);
+  const pago = o.estado === 'Cancelado' ? '' : (saldo > 0.004 ? `<div class="card stack" style="background:var(--bg)"><div style="display:flex;justify-content:space-between;gap:10px"><b>Saldo por cobrar</b><b class="mono">${money(saldo)}</b></div><button class="btn" type="button" data-act="pagarTodo" data-id="${esc(o.id)}">Marcar pagado (${money(saldo)})</button><div style="display:flex;gap:8px"><label class="fld" style="flex:1"><span class="sr" style="position:absolute;left:-9999px">Abono</span><input id="abono" type="number" step="0.01" inputmode="decimal" placeholder="Abono en $"></label><button class="btn ghost" type="button" data-act="abonar" data-id="${esc(o.id)}">Registrar abono</button></div><label class="fld"><span>¿Cuándo se cobra?</span><select id="o-cobro" data-f="o-cobro">${cobroOpts(o.cobro)}</select></label></div>` : `<div class="note ok">Pedido pagado por completo.</div>`);
   const pendAviso = o.estado === 'Confirmado' && !o.avisoConf, kDef = pendAviso ? 'confirmado' : 'conf';
   const hAv = o.avisoT ? ' a las ' + new Date(num(o.avisoT) - 5 * 3600 * 1000).toISOString().slice(11, 16) : '';
   const puedeAuto = hayBot() && !!(o.cid || o.chatId != null), conTel = !!waPhone(o.tel);
@@ -1659,7 +1690,7 @@ async function patchOrder(id, patch) {
 }
 
 /* ---------------- Pedido: formulario ---------------- */
-function blankOrder() { return { id:'', code:newCode(), fecha:todayISO(), canal:'WhatsApp', nombre:'', apellido:'', nacimiento:'', correo:'', provincia:'Panamá', fuente:'', referido:'', tel:'', entrega:'Domicilio', dir:'', sector:'', fechaEntrega:'', horaEntrega:'', pago:'', estado:'Nuevo', pagado:0, items:[], muestras:[], envio:0, descuento:0, cupon:'', notas:'', _man:false }; }
+function blankOrder() { return { id:'', code:newCode(), fecha:todayISO(), canal:'WhatsApp', nombre:'', apellido:'', nacimiento:'', correo:'', provincia:'Panamá', fuente:'', referido:'', tel:'', entrega:'Domicilio', dir:'', sector:'', fechaEntrega:'', horaEntrega:'', pago:'', estado:'Nuevo', pagado:0, cobro:'', items:[], muestras:[], envio:0, descuento:0, cupon:'', notas:'', _man:false }; }
 function orderToDraft(o) {
   const arr = []; (o.muestras || []).slice().sort((a, b) => mlMu(b) - mlMu(a)).forEach(m => { for (let i = 0; i < num(m.qty); i++) arr.push(m.perfumeId); });
   return Object.assign(blankOrder(), clone(o), { sector:o.sector === 'Otro' ? SECTOR_OTRO : (o.sector || ''), muestras:arr, _man:true, items:juntarPacks(o.items) });
@@ -1671,7 +1702,7 @@ function buildOrder(d) {
   const mm = {}, n5 = sorp5(d); d.muestras.forEach((pid, i) => { if (!pid) return; const k = pid + (i < n5 ? '|5' : ''); if (mm[k]) mm[k].qty++; else mm[k] = Object.assign({ perfumeId:pid, qty:1 }, i < n5 ? { ml:5 } : {}); });
   let desc = r2(num(d.descuento)); const cupon = String(d.cupon || '').trim().toUpperCase(), cpn = cupon ? cuponPorCodigo(cupon) : null;
   if (cpn) desc = cuponMonto(cpn, sum(items, i => i.qty * i.precio));
-  const o = { id:d.id || d.code, code:d.code, fecha:d.fecha, canal:d.canal, nombre:d.nombre.trim(), apellido:String(d.apellido || '').trim(), nacimiento:/^\d{4}-\d{2}-\d{2}$/.test(d.nacimiento || '') ? d.nacimiento : '', correo:String(d.correo || '').trim(), provincia:String(d.provincia || '').trim(), fuente:String(d.fuente || '').trim(), referido:String(d.referido || '').trim(), tel:d.tel.trim(), entrega:d.entrega, dir:d.entrega === 'Domicilio' ? d.dir.trim() : '', sector:d.entrega === 'Domicilio' && d.sector ? (d.sector === SECTOR_OTRO ? 'Otro' : d.sector) : '', zona:d.entrega === 'Domicilio' && zonaDeSector(d.sector) ? zonaDeSector(d.sector).nombre : '', fechaEntrega:d.fechaEntrega, horaEntrega:d.horaEntrega, pago:d.pago, estado:d.estado, pagado:r2(num(d.pagado)), items, muestras:Object.values(mm), envio:r2(num(d.envio)), descuento:desc, cupon:cpn ? cupon : '', notas:d.notas.trim() };
+  const o = { id:d.id || d.code, code:d.code, fecha:d.fecha, canal:d.canal, nombre:d.nombre.trim(), apellido:String(d.apellido || '').trim(), nacimiento:/^\d{4}-\d{2}-\d{2}$/.test(d.nacimiento || '') ? d.nacimiento : '', correo:String(d.correo || '').trim(), provincia:String(d.provincia || '').trim(), fuente:String(d.fuente || '').trim(), referido:String(d.referido || '').trim(), tel:d.tel.trim(), entrega:d.entrega, dir:d.entrega === 'Domicilio' ? d.dir.trim() : '', sector:d.entrega === 'Domicilio' && d.sector ? (d.sector === SECTOR_OTRO ? 'Otro' : d.sector) : '', zona:d.entrega === 'Domicilio' && zonaDeSector(d.sector) ? zonaDeSector(d.sector).nombre : '', fechaEntrega:d.fechaEntrega, horaEntrega:d.horaEntrega, pago:d.pago, estado:d.estado, pagado:r2(num(d.pagado)), cobro:isISO(d.cobro) ? d.cobro : '', items, muestras:Object.values(mm), envio:r2(num(d.envio)), descuento:desc, cupon:cpn ? cupon : '', notas:d.notas.trim() };
   return Object.assign(o, calcOrder(o));
 }
 function orderFormHTML(d, edit) {
@@ -1698,6 +1729,7 @@ function orderFormHTML(d, edit) {
   <div class="g2"><label class="fld"><span>Envío ($)</span><input id="of-envio" data-f="envio" type="number" step="0.01" inputmode="decimal" value="${num(d.envio) || ''}" placeholder="0.00"></label><label class="fld"><span>Descuento ($)</span><input id="of-desc" data-f="descuento" type="number" step="0.01" inputmode="decimal" value="${num(d.descuento) || ''}" placeholder="0.00"></label></div>
   <div id="of-cupbox">${cuponBoxHTML(d)}</div>
   <label class="fld"><span>Abonado hasta ahora ($)</span><input id="of-pagado" data-f="pagado" type="number" step="0.01" inputmode="decimal" value="${num(d.pagado) || ''}" placeholder="0.00"></label>
+  <label class="fld"><span>¿Cuándo se cobra lo que falta?</span><select id="of-cobro" data-f="cobro">${cobroOpts(d.cobro)}</select></label>
   <label class="fld"><span>Notas</span><textarea id="of-notas" data-f="notas" rows="2">${esc(d.notas)}</textarea></label>
   <div class="totbox" id="of-tot"></div><div id="of-warn" class="stack"></div></div>`;
 }
@@ -2012,8 +2044,8 @@ function openPerfume(id, pre) {
     <label class="sw"><input type="checkbox" id="pf-inm" data-f="inmediata"${d.inmediata === true ? ' checked' : ''}><span>Entrega inmediata (lo tengo en mano)</span></label>
     ${packsConIds().length ? `<label class="sw"><input type="checkbox" id="pf-promo"${enPromo(d.id) ? ' checked' : ''}><span>En la Promo Elixir Pack</span></label>
     <small style="color:var(--muted);margin-top:-6px">Encendido: el perfume entra en la promo y la página le pone «Incluido en la Promo Elixir Pack». Apagado: sale de la promo.</small>` : ''}
-    <small style="color:var(--muted);margin-top:-6px">Encendido: la página lo muestra como «Entrega inmediata». Apagado: sale como «Bajo pedido · 2 a 4 días», para que tengas tiempo de comprarlo.</small>
-    <label class="sw"><input type="checkbox" id="pf-agot" data-f="agotado"${d.agotado === true ? ' checked' : ''}><span>Marcar como agotado (cinta roja en la página)</span></label>
+    <small style="color:var(--muted);margin-top:-6px">Encendido: la página lo muestra como «Entrega inmediata». Apagado: sale como «Bajo pedido · 2 a 4 días», para que tengas tiempo de comprarlo. Si se te acaba el stock, pasa solo a «Bajo pedido».</small>
+    <label class="sw"><input type="checkbox" id="pf-agot" data-f="agotado"${d.agotado === true ? ' checked' : ''}><span>Marcar como agotado: nadie lo puede pedir (cinta SOLD OUT)</span></label>
     <small style="color:var(--muted);margin-top:-6px">Se pone solo cuando tus ml en stock no alcanzan para un tamaño (si ya registraste compras de este perfume). Usa este interruptor para forzarlo, por ejemplo si se acabó y aún no lo registras.</small>
     <label class="fld"><span>Estado</span><select id="pf-estado" data-f="estado">${opt('ACTIVO', 'Activo', d.estado !== 'INACTIVO')}${opt('INACTIVO', 'Inactivo (no se vende)', d.estado === 'INACTIVO')}</select></label>
     <label class="fld"><span>Notas</span><textarea id="pf-notas" data-f="notas" rows="2">${esc(d.notas || '')}</textarea></label>
@@ -3416,27 +3448,28 @@ Object.assign(ACT_NEG, {
 const saldoDe = o => r2(num(o.total) - num(o.pagado));
 function cobrosAtrasados() {
   const hoy = todayISO();
-  return S.pedidos.filter(o => o.estado !== 'Cancelado' && saldoDe(o) > 0.004 && !(o.estado !== 'Entregado' && o.fechaEntrega && o.fechaEntrega > hoy))
-    .map(o => ({ o, d:hoyD(o.estado === 'Entregado' ? (o.fechaEntrega || o.fecha) : o.fecha) })).filter(r => r.d >= DIAS_COBRO)
+  return S.pedidos.filter(o => o.estado !== 'Cancelado' && saldoDe(o) > 0.004 && (isISO(o.cobro) ? o.cobro <= hoy : !(o.estado !== 'Entregado' && o.fechaEntrega && o.fechaEntrega > hoy)))
+    .map(o => ({ o, d:hoyD(isISO(o.cobro) ? o.cobro : o.estado === 'Entregado' ? (o.fechaEntrega || o.fecha) : o.fecha) })).filter(r => isISO(r.o.cobro) || r.d >= DIAS_COBRO)
     .sort((a, b) => ((a.o.cobroRecordado && hoyD(a.o.cobroRecordado) < 2 ? 1 : 0) - (b.o.cobroRecordado && hoyD(b.o.cobroRecordado) < 2 ? 1 : 0)) || b.d - a.d);
 }
 function cobroMsg(o) {
-  return 'Hola ' + primerNombre(o.nombre) + ', te escribo de ELIXIR por tu pedido ' + (o.code || o.id) + '. Queda un saldo pendiente de ' + money(saldoDe(o)) + '. Puedes pagar por ' + C().pagos.join(', ') + '. ¡Gracias por tu confianza!';
+  return 'Hola ' + primerNombre(o.nombre) + ', te escribo de ELIXIR por tu pedido ' + (o.code || o.id) + '. Queda un saldo pendiente de ' + money(saldoDe(o)) + (isISO(o.cobro) ? ', que acordamos para el ' + fCobro(o.cobro) : '') + '. Puedes pagar por ' + C().pagos.join(', ') + '. ¡Gracias por tu confianza!';
 }
 VIEWS.cobros = function () {
   const l = cobrosAtrasados(), tot = sum(l, r => saldoDe(r.o));
   const todo = S.pedidos.filter(o => o.estado !== 'Cancelado' && saldoDe(o) > 0.004), totAll = sum(todo, saldoDe);
   const kp = (lbl, v, sub) => '<div class="kpi"><small>' + lbl + '</small><b>' + v + '</b><i>' + sub + '</i></div>';
-  return '<div class="pagehead"><div><h1>Cobros pendientes</h1><p>Pedidos con saldo de ' + DIAS_COBRO + ' días o más</p></div></div>' +
-    '<div class="kpis">' + kp('Atrasado', money(tot), l.length + (l.length === 1 ? ' pedido' : ' pedidos')) + kp('Por cobrar en total', money(totAll), todo.length + (todo.length === 1 ? ' pedido' : ' pedidos')) + '</div>' +
-    '<h2 class="sec">A quién cobrarle</h2>' +
+  return '<div class="pagehead"><div><h1>Cobros pendientes</h1><p>Lo que te deben, por quincena</p></div></div>' +
+    '<div class="kpis">' + kp('Toca cobrar', money(tot), l.length + (l.length === 1 ? ' pedido' : ' pedidos')) + kp('Por cobrar en total', money(totAll), todo.length + (todo.length === 1 ? ' pedido' : ' pedidos')) + '</div>' +
+    quincenaCard(false) + '<h2 class="sec">A quién cobrarle hoy</h2>' +
     (l.length ? '<div class="card flat">' + l.map(r => {
       const o = r.o, rec = o.cobroRecordado && hoyD(o.cobroRecordado) < 2;
-      return '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + r.d + (r.d === 1 ? ' día' : ' días') + ' · total ' + money(num(o.total)) + (num(o.pagado) > 0 ? ' · abonó ' + money(num(o.pagado)) : '') + '</div>' + (o.cobroRecordado ? '<div class="s">Recordado ' + (hoyD(o.cobroRecordado) === 0 ? 'hoy' : fmtDShort(o.cobroRecordado)) + '</div>' : '') + '</span><span class="r"><span class="amt">' + money(saldoDe(o)) + '</span>' +
+      return '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + (isISO(o.cobro) ? (r.d === 0 ? 'Se cobra hoy' : 'Se cobraba el ' + fCobro(o.cobro)) : r.d + (r.d === 1 ? ' día' : ' días')) + ' · total ' + money(num(o.total)) + (num(o.pagado) > 0 ? ' · abonó ' + money(num(o.pagado)) : '') + '</div>' + (o.cobroRecordado ? '<div class="s">Recordado ' + (hoyD(o.cobroRecordado) === 0 ? 'hoy' : fmtDShort(o.cobroRecordado)) + '</div>' : '') + '</span><span class="r"><span class="amt">' + money(saldoDe(o)) + '</span>' +
         filaWa(o.tel, cobroMsg(o), rec ? 'line' : '', 'data-act="cobroRecordar" data-id="' + esc(o.id) + '"', rec ? 'Recordar otra vez' : 'Cobrar') +
         '<button class="btn ghost small" type="button" data-act="cobroPagado" data-id="' + esc(o.id) + '">Ya pagó</button></span></div>';
-    }).join('') + '</div>' : '<div class="card empty"><b>Sin cobros atrasados</b>Los pedidos con saldo aparecerán aquí a los ' + DIAS_COBRO + ' días.</div>') +
-    '<small style="color:var(--muted);display:block;margin-top:8px">Los pedidos con entrega en una fecha futura no se cobran todavía.</small>';
+    }).join('') + '</div>' : '<div class="card empty"><b>Hoy no toca cobrar</b>Aquí salen los pedidos el día de su cobro, o a los ' + DIAS_COBRO + ' días si no tienen fecha.</div>') +
+    cobroGrupos().filter(g => g.k !== '0' && g.k !== todayISO()).map(g => { const os = g.os.filter(o => !l.some(r => r.o.id === o.id)); return os.length ? '<h2 class="sec">' + esc(g.lbl) + '</h2><div class="card flat">' + os.map(o => orderRow(o)).join('') + '</div>' : ''; }).join('') +
+    '<small style="color:var(--muted);display:block;margin-top:8px">Para poner o cambiar la fecha, abre el pedido y elige «¿Cuándo se cobra?».</small>';
 };
 Object.assign(ACT_NEG, {
   cobroRecordar: async el => { const o = S.pedidos.find(x => x.id === el.dataset.id); if (o) await saveDoc('pedidos', Object.assign({}, o, { cobroRecordado:todayISO() })); },
@@ -3642,7 +3675,7 @@ function alertasNeg() {
   const eh = entPend().filter(o => entGrupo(o) === 'hoy').length, em = entPend().filter(o => entGrupo(o) === 'man').length;
   if (eh || em) a.push({ bad:eh > 0, text:'Entregas: ' + [eh ? eh + (eh === 1 ? ' para hoy' : ' para hoy') : '', em ? em + ' para mañana' : ''].filter(Boolean).join(' y ') + '.', act:'goTab', k:'entregas' });
   const cb = cobrosAtrasados();
-  if (cb.length) a.push({ bad:true, text:'Cobros atrasados: ' + cb.length + (cb.length === 1 ? ' pedido' : ' pedidos') + ' por ' + money(sum(cb, r => saldoDe(r.o))) + '. Recuérdales el pago.', act:'goTab', k:'cobros' });
+  if (cb.length) a.push({ bad:true, text:'Toca cobrar: ' + cb.length + (cb.length === 1 ? ' pedido' : ' pedidos') + ' por ' + money(sum(cb, r => saldoDe(r.o))) + '. Recuérdales el pago.', act:'goTab', k:'cobros' });
   const rc = segRecompra().length, rs = segResena().length;
   if (rc + rs) a.push({ text:'Hoy puedes escribirle a ' + (rc + rs) + (rc + rs === 1 ? ' cliente' : ' clientes') + ': ' + [rc ? rc + ' para que vuelvan a comprar' : '', rs ? rs + ' para pedir reseña' : ''].filter(Boolean).join(' y ') + '.', act:'goTab', k:'seguimiento' });
   const cp = cambiosPrecio();
@@ -4645,7 +4678,7 @@ window.elxCatalogo = async function () {
     const pr = {}; [5, 10].forEach(k => { const v = num((p.precios || {})[k]); if (v > 0) pr[k] = v; });
     const o = { id:p.id, sku:p.sku, marca:p.marca, modelo:p.modelo, conc:p.conc, genero:p.genero, tipo:p.tipo, ml:num(p.ml) || 100, precios:pr };
     if (p.etiqueta === 'Nuevo' || p.etiqueta === 'Más vendido') o.etq = p.etiqueta;
-    if (p.inmediata === true) o.inm = 1;
+    if (inmWeb(p)) o.inm = 1;
     if (p.mes === true && nMes < 3) { o.mes = 1; nMes++; }
     const ag = agotadoKeys(p); if (ag.length) o.agota = ag;
     const fu = String(p.fotoUrl || '');
@@ -5442,7 +5475,7 @@ document.addEventListener('change', e => {
   if (negInput(el, 'change')) return;
   if (FORM.kind === 'order') {
     const d = FORM.d, row = el.closest('.oline'), it = row ? d.items[+row.dataset.i] : null;
-    if (f === 'canal' || f === 'pago' || f === 'provincia' || f === 'fuente') d[f] = el.value;
+    if (f === 'cobro' || f === 'canal' || f === 'pago' || f === 'provincia' || f === 'fuente') d[f] = el.value;
     else if (f === 'tipo') { d._tipo = el.value; d._codeMan = false; updateTotals(); }
     else if (f === 'entrega') { d.entrega = el.value; $('#of-sectorbox').hidden = el.value !== 'Domicilio'; envSector(d); updateTotals(); }
     else if (f === 'l-perfume' && it) { it.perfumeId = el.value; const p = perfumeById(it.perfumeId), pr = num(p && p.precios && p.precios[it.ml]); if (pr) it.precio = pr; renderLines(); updateTotals(); }
@@ -5459,6 +5492,7 @@ document.addEventListener('change', e => {
     else if (f === 'pk-id') { if (k && k.ids) { const pid = el.dataset.pid, i = k.ids.indexOf(pid); if (el.checked && i < 0) k.ids.push(pid); else if (!el.checked && i >= 0) k.ids.splice(i, 1); } }
   } else if (FORM.kind === 'detail') {
     if (f === 'wa-tpl') updateWa();
+    if (f === 'o-cobro') patchOrder(FORM.id, { cobro:el.value }).then(() => toast(el.value ? 'Se cobra el ' + fCobro(el.value) : 'Sin fecha de cobro'));
   }
 });
 
