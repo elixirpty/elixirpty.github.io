@@ -1243,6 +1243,8 @@ function chipPago(o) {
   if (num(o.pagado) > 0) return '<span class="chip acc">Abono</span>';
   return '<span class="chip">Sin pagar</span>';
 }
+/* Un pedido pasa a ser venta cuando se entrega o cuando el cliente abona. Antes es solo un pedido: aparta el perfume, pero no suma en ventas, ganancias ni cobros. */
+const esVenta = o => o.estado !== 'Cancelado' && (o.estado === 'Entregado' || num(o.pagado) > 0);
 function payInfo(o) { const total = num(o.total), ab = num(o.pagado); return { total, ab, saldo:r2(Math.max(0, total - ab)), ok:total - ab <= 0.004 }; }
 // Total, abonado y saldo de un pedido, uno debajo del otro (listas de pedidos y ficha del cliente)
 function payLines(o) {
@@ -1261,7 +1263,7 @@ function quincenas(n, desde) {
   return out;
 }
 const fCobro = iso => +iso.slice(8, 10) + ' de ' + MESES[+iso.slice(5, 7) - 1];
-const conSaldo = () => S.pedidos.filter(o => o.estado !== 'Cancelado' && payInfo(o).saldo > 0.004);
+const conSaldo = () => S.pedidos.filter(o => esVenta(o) && payInfo(o).saldo > 0.004);
 function cobroOpts(cur) {
   const q = quincenas(4); if (isISO(cur) && !q.includes(cur)) q.unshift(cur);
   return opt('', 'Sin fecha (paga al recibir)', !cur) + q.map(f => opt(f, 'El ' + fCobro(f), f === cur)).join('');
@@ -1340,7 +1342,7 @@ function alertasHTML() {
 }
 VIEWS.inicio = function () {
   const hoy = todayISO(), m0 = monthStart(hoy);
-  const act = S.pedidos.filter(o => o.estado !== 'Cancelado');
+  const act = S.pedidos.filter(esVenta);
   const pm = act.filter(o => (o.fecha || '') >= m0);
   const ventas = sum(pm, o => o.ventaNeta), gan = sum(pm, o => o.ganancia);
   const atender = S.pedidos.filter(o => o.estado === 'Nuevo' || o.estado === 'Confirmado').sort(cmpEntrega);
@@ -1371,7 +1373,7 @@ const FILTROS_PED = [['todos', 'Todos'], ['activos', 'Por atender'], ['confirmad
 const FECHAS_PED = [['todas', 'Todas'], ['hoy', 'Hoy'], ['7', '7 días'], ['mes', 'Este mes']];
 const enEstado = (o, k) => k === 'activos' ? (o.estado === 'Nuevo' || o.estado === 'Confirmado')
   : k === 'confirmados' ? o.estado === 'Confirmado'
-  : k === 'cobrar' ? (o.estado !== 'Cancelado' && num(o.total) - num(o.pagado) > 0.004)
+  : k === 'cobrar' ? (esVenta(o) && num(o.total) - num(o.pagado) > 0.004)
   : k === 'entregados' ? o.estado === 'Entregado' : k === 'cancelados' ? o.estado === 'Cancelado' : true;
 function enFecha(o) {
   const f = o.fecha || '', hoy = todayISO(), d = S.dPed || 'todas';
@@ -1401,7 +1403,7 @@ function pedList() {
   const l = pedidosFiltrados();
   if (!l.length) return '<div class="card empty"><b>' + (S.qPed ? 'Sin resultados' : 'Aquí no hay pedidos') + '</b>' + (S.qPed ? 'Prueba con otro nombre o código.' : S.tPed && S.tPed !== 'todos' ? 'No hay pedidos de este tipo con ese estado y fecha. Prueba con “Todos”.' : (S.dPed && S.dPed !== 'todas' ? 'No hay pedidos en esas fechas. Prueba con “Todas”.' : 'Registra uno con “Nuevo pedido” o pega el mensaje de WhatsApp.')) + '</div>';
   const porDia = os => { const grupos = []; os.forEach(o => { const f = o.fecha || ''; let g = grupos[grupos.length - 1]; if (!g || g.f !== f) { g = { f, os:[] }; grupos.push(g); } g.os.push(o); }); return grupos; };
-  const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, o => num(o.total)), abon = sum(vivos, o => num(o.pagado)), deb = sum(vivos, o => payInfo(o).saldo);
+  const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, o => num(o.total)), abon = sum(vivos, o => num(o.pagado)), deb = sum(vivos.filter(esVenta), o => payInfo(o).saldo);
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';
   const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
   return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
@@ -1427,7 +1429,7 @@ const ORDEN_STOCK = { 'Revisar stock':0, 'Agotado':1, 'Por agotarse':2, 'Sin com
 /* Frascos sellados vendidos: solo ítems de frasco completo (ml 100) con precio, de pedidos no cancelados. Sin decants, regalías ni promos. */
 function frascosVendidos() {
   const l = [];
-  S.pedidos.forEach(o => { if (o.estado === 'Cancelado') return; (o.items || []).forEach(i => { if (num(i.ml) === 100 && num(i.precio) > 0) l.push({ o, i }); }); });
+  S.pedidos.forEach(o => { if (!esVenta(o)) return; (o.items || []).forEach(i => { if (num(i.ml) === 100 && num(i.precio) > 0) l.push({ o, i }); }); });
   return l.sort((a, b) => (b.o.fecha || '').localeCompare(a.o.fecha || '') || String(b.o.id).localeCompare(String(a.o.id)));
 }
 /* Frascos que se venden por decants: cada decant sale de un frasco abierto. El frasco cuenta como vendido solo cuando ya no se puede sacar otro decant (quedan menos de 5 ml);
@@ -1435,7 +1437,7 @@ function frascosVendidos() {
 function frascosDecant(todos) {
   const mov = {}, add = (id, m) => { if (perfumeById(id)) (mov[id] = mov[id] || []).push(m); };
   S.pedidos.forEach(o => {
-    if (o.estado === 'Cancelado') return;
+    if (todos ? o.estado === 'Cancelado' : !esVenta(o)) return;   // para el stock también cuentan los pedidos apartados
     (o.items || []).forEach(i => { const ml = num(i.ml); if (ml > 0 && ml !== 100) for (let q = 0; q < num(i.qty); q++) add(i.perfumeId, { f:o.fecha || '', ml, v:num(i.precio), d:1 }); });
     (o.muestras || []).forEach(m => { for (let q = 0; q < num(m.qty); q++) add(m.perfumeId, { f:o.fecha || '', ml:mlMu(m), v:0, d:0 }); });
   });
@@ -1458,10 +1460,11 @@ const plur = (n, a, b) => n + ' ' + (n === 1 ? a : b);
 /* ---------- Ventas: frascos completos y decants, por separado ---------- */
 function decantsVendidos() {
   const l = [];
-  S.pedidos.forEach(o => { if (o.estado === 'Cancelado') return; (o.items || []).forEach(i => { const ml = num(i.ml); if (ml > 0 && ml !== 100 && num(i.qty) > 0) l.push({ o, i, ml, q:num(i.qty), v:num(i.precio) * num(i.qty) }); }); });
+  S.pedidos.forEach(o => { if (!esVenta(o)) return; (o.items || []).forEach(i => { const ml = num(i.ml); if (ml > 0 && ml !== 100 && num(i.qty) > 0) l.push({ o, i, ml, q:num(i.qty), v:num(i.precio) * num(i.qty) }); }); });
   return l.sort((a, b) => (b.o.fecha || '').localeCompare(a.o.fecha || '') || String(b.o.id).localeCompare(String(a.o.id)) || nombreP(perfumeById(a.i.perfumeId)).localeCompare(nombreP(perfumeById(b.i.perfumeId))));
 }
 VIEWS.ventas = function () {
+  const pend = S.pedidos.filter(o => o.estado !== 'Cancelado' && !esVenta(o)).length;
   const dec = frascosDecant(), abiertos = dec.filter(x => !x.listo).sort((a, b) => a.resta / a.tam - b.resta / b.tam || cmpN(a.p, b.p));
   const l = frascosVendidos().map(x => ({ f:x.o.fecha || '', id:String(x.o.id), p:perfumeById(x.i.perfumeId), q:num(x.i.qty) || 1, v:num(x.i.precio) * (num(x.i.qty) || 1), o:x.o }))
     .concat(dec.filter(x => x.listo).map(x => ({ f:x.fecha, id:'', p:x.p, q:1, v:x.total, d:x }))).sort((a, b) => b.f.localeCompare(a.f) || b.id.localeCompare(a.id));
@@ -1481,20 +1484,65 @@ VIEWS.ventas = function () {
       '<p style="color:var(--muted);font-size:12.5px;margin:8px 2px 0">Cada uno pasa solo a “Frascos vendidos” cuando se venden todos sus decants, con el total de esas ventas.</p>' : '');
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Ventas</h1><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + nS + '</b><i>' + money(vS) + ' vendidos</i></div><div class="kpi"><small>Decants</small><b>' + nD + '</b><i>' + money(vD) + ' vendidos</i></div></div>' +
-    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos);
+    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos) +
+    (pend ? '<p style="color:var(--muted);font-size:12.5px;margin:12px 2px 0">' + plur(pend, 'pedido sin entregar ni abonar no cuenta', 'pedidos sin entregar ni abonar no cuentan') + ' aquí todavía. Lo ves en Pedidos.</p>' : '');
 };
 /* ---------- Compras ---------- */
+/* Cada compra lleva a quién se le compró y qué día. Las 21 primeras se cargaron juntas con la lista del 24/12/2026: su día queda por confirmar hasta que Yoshel lo ponga. */
+const compraSinFecha = c => !isISO(c.fecha) || (!c.fechaOk && /Registrada con la lista del 24\/12\/2026/.test(c.notas || ''));
+const compraFalta = c => !String(c.proveedor || '').trim() || compraSinFecha(c);
+const compraDatos = c => (String(c.proveedor || '').trim() ? esc(c.proveedor) : '<span style="color:var(--bad)">Falta proveedor</span>') + ' · ' + (compraSinFecha(c) ? '<span style="color:var(--bad)">Falta el día</span>' : fmtD(c.fecha));
+function compraFaltaHTML() {
+  const n = S.compras.filter(compraFalta).length; if (!n) return '';
+  return '<button class="card" type="button" data-act="openCompraDatos" id="com-falta" style="width:100%;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px"><span style="display:grid;gap:4px"><b>' + plur(n, 'compra', 'compras') + ' sin proveedor o sin día</b><span style="color:var(--muted);font-size:13px">Toca para completarlas en una sola lista</span></span>' + ic('chevron') + '</button>';
+}
+/* Proveedores de su lista que venden ese perfume justo al costo que pagó: solo una pista, ella elige */
+function compraPista(c) {
+  const n = new Set(S.ofertas.filter(o => { const q = perfumeDeOferta(o); return q && q.id === c.perfumeId && Math.abs(num(o.precio) - num(c.costoUnit)) < 0.01; }).map(o => (S.proveedores.find(v => v.id === o.provId) || {}).nombre).filter(Boolean));
+  return n.size ? '<div style="font-size:13px;color:var(--muted)">En tu lista lo tiene a ese precio: ' + esc([...n].join(' y ')) + '</div>' : '';
+}
+function openCompraDatos() {
+  const l = S.compras.filter(compraFalta).sort((a, b) => cmpN(perfumeById(a.perfumeId), perfumeById(b.perfumeId)));
+  if (!l.length) { toast('Todas tus compras tienen proveedor y día.'); return; }
+  const nom = S.proveedores.map(p => p.nombre).sort((a, b) => a.localeCompare(b));
+  FORM = { kind:'compraDatos', ids:l.map(c => c.id) };
+  openSheet('Proveedor y día de compra', '<div class="form">' + errBox() + '<p style="margin:0;color:var(--muted)">Elige a quién se lo compraste y qué día. Puedes guardar las que sepas y seguir después.</p>' + l.map((c, i) => {
+    const p = perfumeById(c.perfumeId), pv = String(c.proveedor || '').trim(), ls = pv && !nom.includes(pv) ? nom.concat([pv]) : nom;
+    return '<div class="card stack" style="gap:10px;padding:12px"><div style="display:flex;gap:10px;align-items:center">' + fotoFila(p) + '<span><b>' + esc(nombreP(p)) + '</b><div style="font-size:13px;color:var(--muted)">' + plur(num(c.frascos), 'frasco', 'frascos') + ' · ' + money(c.costoUnit) + (num(c.frascos) > 1 ? ' c/u' : '') + '</div></span></div>' +
+      '<div class="g2"><label class="fld"><span>Proveedor</span><select id="cd-p' + i + '">' + opt('', 'Elegir…', !pv) + ls.map(x => opt(x, x, x === pv)).join('') + '</select></label><label class="fld"><span>Día de compra</span><input id="cd-f' + i + '" type="date" max="' + todayISO() + '" value="' + (compraSinFecha(c) ? '' : esc(c.fecha)) + '"></label></div>' + (pv ? '' : compraPista(c)) + '</div>';
+  }).join('') + '<p style="margin:0;color:var(--muted);font-size:13px">¿Falta un proveedor? Agrégalo primero en Más → Proveedores.</p></div>',
+    '<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveCompraDatos">Guardar</button>');
+}
+async function saveCompraDatos() {
+  const cam = [];
+  FORM.ids.forEach((id, i) => {
+    const c = S.compras.find(x => x.id === id); if (!c) return;
+    const pv = val('cd-p' + i), f = val('cd-f' + i), n = Object.assign({}, c);
+    if (pv) n.proveedor = pv;
+    if (isISO(f)) { n.fecha = f; n.fechaOk = true; }
+    if ((n.proveedor || '') !== (c.proveedor || '') || n.fecha !== c.fecha || n.fechaOk !== c.fechaOk) cam.push(n);
+  });
+  if (!cam.length) return showErr('Completa al menos una compra.', 'cd-p0');
+  for (let i = 0; i < cam.length; i++) if (!(await saveDoc('compras', cam[i]))) return showErr('Se guardaron ' + i + ' de ' + cam.length + '. Toca Guardar otra vez para seguir.');
+  closeSheet(); render(); const q = S.compras.filter(compraFalta).length;
+  toast(plur(cam.length, 'compra guardada', 'compras guardadas') + '.' + (q ? ' Faltan ' + q + '.' : ' Ya están todas completas.'));
+}
+const filaCompra = (c, tot) => { const p = perfumeById(c.perfumeId); return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + compraDatos(c) + '</div></span><span class="r"><span class="amt">' + money(tot(c)) + '</span><span class="code">' + plur(num(c.frascos), 'frasco', 'frascos') + '</span></span></button>'; };
+function comprasPorProveedorHTML(l, tot) {
+  const m = new Map(); l.forEach(c => { const k = String(c.proveedor || '').trim(); if (!m.has(k)) m.set(k, []); m.get(k).push(c); });
+  return [...m].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1) || sum(b[1], tot) - sum(a[1], tot)).map(([k, cs]) => cabSec(k || 'Falta proveedor', plur(sum(cs, c => num(c.frascos)), 'frasco', 'frascos') + ' · ' + money(sum(cs, tot))) + '<div class="card flat">' + cs.map(c => filaCompra(c, tot)).join('') + '</div>').join('');
+}
 /* Todo lo comprado de cada perfume, aunque ya se haya vendido (completo o por decants), y en qué quedó cada frasco */
 function comprasPorPerfumeHTML(l, tot) {
-  const m = new Map(), EX = existencias();
+  const m = new Map(), EX = existencias(), vf = {}; frascosVendidos().forEach(x => { vf[x.i.perfumeId] = (vf[x.i.perfumeId] || 0) + (num(x.i.qty) || 1); });
   l.forEach(c => { if (!m.has(c.perfumeId)) m.set(c.perfumeId, []); m.get(c.perfumeId).push(c); });
   const r = [...m].map(([id, cs]) => ({ p:perfumeById(id), cs, n:sum(cs, c => num(c.frascos)), v:sum(cs, tot) })).sort((a, b) => b.n - a.n || cmpN(a.p, b.p));
   return cabSec('Perfumes comprados', plur(r.length, 'perfume', 'perfumes') + ' · ' + plur(sum(r, x => x.n), 'frasco', 'frascos')) + '<div class="card flat" id="com-perf">' + r.map(x => {
-    const e = x.p && EX[x.p.id], d = x.p && D[x.p.id], ven = d ? num(d.ven[100]) : 0;
+    const e = x.p && EX[x.p.id], ven = x.p ? num(vf[x.p.id]) : 0;
     const est = e ? [ven ? plur(ven, 'vendido completo', 'vendidos completos') : '', e.abiertos ? plur(e.abiertos, 'abierto para decants', 'abiertos para decants') : '', e.sellados ? plur(e.sellados, 'sellado', 'sellados') : '', e.falta ? 'falta comprar ' + e.falta : ''].filter(Boolean).join(' · ') : '';
-    const cab = fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + est + '</div></span><span class="r"><span class="amt">' + plur(x.n, 'comprado', 'comprados') + '</span><span class="code">' + money(x.v) + '</span></span>';
+    const cab = fotoFila(x.p) + '<span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + est + '</div>' + (x.cs.length === 1 ? '<div class="s">' + compraDatos(x.cs[0]) + '</div>' : '') + '</span><span class="r"><span class="amt">' + plur(x.n, 'comprado', 'comprados') + '</span><span class="code">' + money(x.v) + '</span></span>';
     return x.cs.length === 1 ? '<button class="row" type="button" data-act="openCompra" data-id="' + esc(x.cs[0].id) + '">' + cab + '</button>'
-      : '<details class="comg"><summary class="row">' + cab + '</summary>' + x.cs.map(c => '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span></span><span><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="code">' + money(tot(c)) + '</span></span></button>').join('') + '</details>';
+      : '<details class="comg"><summary class="row">' + cab + '</summary>' + x.cs.map(c => '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '"><span></span><span><div class="s">' + plur(num(c.frascos), 'frasco', 'frascos') + ' · ' + compraDatos(c) + '</div></span><span class="r"><span class="code">' + money(tot(c)) + '</span></span></button>').join('') + '</details>';
   }).join('') + '</div>';
 }
 VIEWS.compras = function () {
@@ -1504,8 +1552,8 @@ VIEWS.compras = function () {
   const nomMes = k => { if (!/^\d{4}-\d{2}$/.test(k)) return 'Sin fecha'; const t = new Date(+k.slice(0, 4), +k.slice(5) - 1, 1).toLocaleDateString('es-PA', { month:'long', year:'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Compras</h1><button class="btn small" type="button" data-act="openIngreso">' + ic('plus') + 'Registrar compra</button></div>' +
     '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Este mes</small><b>' + money(sum(dm, tot)) + '</b><i>' + plur(sum(dm, c => num(c.frascos)), 'frasco', 'frascos') + '</i></div><div class="kpi"><small>En total</small><b>' + money(sum(l, tot)) + '</b><i>' + plur(sum(l, c => num(c.frascos)), 'frasco comprado', 'frascos comprados') + '</i></div></div>' + invAtajos() +
-    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver compras">' + [['perfume', 'Por perfume'], ['fecha', 'Por fecha']].map(([k, t]) => '<button type="button" data-act="compraVer" data-k="' + k + '" aria-pressed="' + ((S.compraVer || 'perfume') === k) + '">' + t + '</button>').join('') + '</div>' +
-    (l.length && (S.compraVer || 'perfume') === 'perfume' ? comprasPorPerfumeHTML(l, tot) : l.length ? g.map(x => cabSec(nomMes(x.k), money(sum(x.l, tot))) + '<div class="card flat">' + x.l.map(c => { const p = perfumeById(c.perfumeId); return '<button class="row" type="button" data-act="openCompra" data-id="' + esc(c.id) + '">' + fotoFila(p) + '<span><div class="t">' + esc(nombreP(p)) + '</div><div class="s">' + fmtD(c.fecha) + ' · ' + num(c.frascos) + ' × ' + num(c.mlFrasco) + ' ml' + (c.proveedor ? ' · ' + esc(c.proveedor) : '') + '</div></span><span class="r"><span class="amt">' + money(tot(c)) + '</span></span></button>'; }).join('') + '</div>').join('')
+    compraFaltaHTML() + '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver compras">' + [['perfume', 'Perfume'], ['proveedor', 'Proveedor'], ['fecha', 'Fecha']].map(([k, t]) => '<button type="button" data-act="compraVer" data-k="' + k + '" aria-pressed="' + ((S.compraVer || 'perfume') === k) + '">' + t + '</button>').join('') + '</div>' +
+    (l.length && (S.compraVer || 'perfume') === 'perfume' ? comprasPorPerfumeHTML(l, tot) : l.length && S.compraVer === 'proveedor' ? comprasPorProveedorHTML(l, tot) : l.length ? g.map(x => cabSec(nomMes(x.k), money(sum(x.l, tot))) + '<div class="card flat">' + x.l.map(c => filaCompra(c, tot)).join('') + '</div>').join('')
       : '<div class="card empty" style="margin-top:14px"><b>Aún no registras compras</b>Cada compra suma frascos al inventario y define tu costo real.</div>');
 };
 /* Lo que hay en realidad de cada perfume: frascos sellados (comprados − vendidos completos − abiertos) y lo que queda en el frasco abierto para decants.
@@ -1721,7 +1769,7 @@ function clientesFieles(d0, d1, n) {
 const SIN_FIELES = '<div class="empty" style="padding:14px">Aún no hay clientes que hayan comprado más de una vez en este período.</div>';
 VIEWS.reportes = function () {
   const [d0, d1] = rango(), cfg = C();
-  const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
+  const os = S.pedidos.filter(o => esVenta(o) && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
   const gs = S.gastos.filter(g => (g.fecha || '') >= d0 && (g.fecha || '') <= d1);
   const ventas = sum(os, o => o.ventaNeta), gan = sum(os, o => o.ganancia), gast = sum(gs, g => g.monto);
   // serie para la gráfica
@@ -2153,7 +2201,7 @@ function openCompra(id, perfumeId) {
   FORM = { kind:'compra', id:c ? c.id : '' };
   openSheet(c ? 'Compra registrada' : 'Registrar compra', `<div class="form">${errBox()}
     <label class="fld"><span>Perfume</span><select id="cp-perfume">${ps.concat(c && !ps.some(p => p.id === c.perfumeId) && perfumeById(c.perfumeId) ? [perfumeById(c.perfumeId)] : []).map(p => opt(p.id, nombreP(p), p.id === pid)).join('')}</select></label>
-    <div class="g2"><label class="fld"><span>Fecha</span><input id="cp-fecha" type="date" value="${esc(v.fecha)}"></label><label class="fld"><span>Proveedor</span><input id="cp-prov" list="dl-cprov" value="${esc(v.proveedor)}" autocomplete="off"><datalist id="dl-cprov">${S.proveedores.map(p => `<option value="${esc(p.nombre)}">`).join("")}</datalist></label></div>
+    <div class="g2"><label class="fld"><span>Día de compra</span><input id="cp-fecha" type="date" value="${c && compraSinFecha(c) ? '' : esc(v.fecha)}"></label><label class="fld"><span>Proveedor</span><input id="cp-prov" list="dl-cprov" value="${esc(v.proveedor)}" autocomplete="off"><datalist id="dl-cprov">${S.proveedores.map(p => `<option value="${esc(p.nombre)}">`).join("")}</datalist></label></div>
     <div class="g3"><label class="fld"><span>Frascos</span><input id="cp-frascos" data-f="cp" type="number" min="1" step="1" inputmode="numeric" value="${esc(v.frascos)}"></label><label class="fld"><span>ML por frasco</span><input id="cp-ml" data-f="cp" type="number" min="1" step="1" inputmode="numeric" value="${esc(v.mlFrasco)}"></label><label class="fld"><span>Costo c/u ($)</span><input id="cp-costo" data-f="cp" type="number" step="0.01" inputmode="decimal" value="${esc(v.costoUnit)}"></label></div>
     <div class="g2"><label class="fld"><span>Transporte ($)</span><input id="cp-trans" data-f="cp" type="number" step="0.01" inputmode="decimal" value="${esc(v.transporte)}" placeholder="0.00"></label><label class="fld"><span>Otros costos ($)</span><input id="cp-otros" data-f="cp" type="number" step="0.01" inputmode="decimal" value="${esc(v.otros)}" placeholder="0.00"></label></div>
     <label class="fld"><span>Factura o referencia</span><input id="cp-factura" value="${esc(v.factura)}"></label>
@@ -2195,12 +2243,13 @@ window.elxCompras = async lista => {
 async function saveCompra() {
   const pid = val('cp-perfume'), fr = num(val('cp-frascos')), ml = num(val('cp-ml')), cu = num(val('cp-costo'));
   if (!pid) return showErr('Elige el perfume. Si no está en la lista, créalo en Catálogo.', 'cp-perfume');
-  if (!isISO(val('cp-fecha'))) return showErr('Pon la fecha de la compra.', 'cp-fecha');
+  if (!isISO(val('cp-fecha'))) return showErr('Pon el día en que lo compraste.', 'cp-fecha');
+  if (!val('cp-prov').trim()) return showErr('Pon a qué proveedor se lo compraste.', 'cp-prov');
   if (fr < 1) return showErr('Indica cuántos frascos compraste.', 'cp-frascos');
   if (ml < 1) return showErr('Indica los ml de cada frasco.', 'cp-ml');
   if (cu <= 0) return showErr('Pon lo que pagaste por cada frasco.', 'cp-costo');
   const id = FORM.id || uid('CMP');
-  const obj = { id, fecha:val('cp-fecha'), perfumeId:pid, frascos:Math.round(fr), mlFrasco:ml, costoUnit:r2(cu), transporte:r2(num(val('cp-trans'))), otros:r2(num(val('cp-otros'))), proveedor:val('cp-prov').trim(), factura:val('cp-factura').trim(), notas:val('cp-notas').trim() };
+  const obj = { id, fecha:val('cp-fecha'), perfumeId:pid, frascos:Math.round(fr), mlFrasco:ml, costoUnit:r2(cu), transporte:r2(num(val('cp-trans'))), otros:r2(num(val('cp-otros'))), proveedor:val('cp-prov').trim(), factura:val('cp-factura').trim(), notas:val('cp-notas').trim(), fechaOk:true };
   const ok = await saveDoc('compras', obj);
   if (ok) {
     // si es la compra más reciente de ese perfume, el costo del frasco "de hoy" pasa a ser lo que acabas de pagar (con transporte)
@@ -2398,7 +2447,7 @@ function openIngreso() {
     <div class="g2"><label class="fld"><span>Proveedor</span><input id="ig-prov" data-f="ig" list="dl-prov" autocomplete="off" value="${esc(ult && ult.proveedor || '')}"></label><label class="fld"><span>País de origen</span><input id="ig-pais" data-f="ig" list="dl-pais" autocomplete="off" placeholder="del perfume"></label></div>
     ${mmHtml('ig', '', '', 'ig')}
     <div class="g3"><label class="fld"><span>Categoría</span><select id="ig-tipo" data-f="ig">${sel(CATS, 'Diseñador')}</select></label><label class="fld"><span>Género</span><select id="ig-genero" data-f="ig">${sel(['Hombre', 'Mujer'], 'Hombre')}</select></label><label class="fld"><span>Concentración</span><select id="ig-conc" data-f="ig">${sel(concs, 'Eau de Parfum')}</select></label></div>
-    <div class="g3"><label class="fld"><span>Mililitros del frasco</span><input id="ig-ml" data-f="ig" type="number" min="1" step="1" inputmode="numeric" value="100"></label><label class="fld"><span>Frascos comprados</span><input id="ig-frascos" data-f="ig" type="number" min="1" step="1" inputmode="numeric" value="1"></label><label class="fld"><span>Fecha</span><input id="ig-fecha" data-f="ig" type="date" value="${todayISO()}"></label></div>
+    <div class="g3"><label class="fld"><span>Mililitros del frasco</span><input id="ig-ml" data-f="ig" type="number" min="1" step="1" inputmode="numeric" value="100"></label><label class="fld"><span>Frascos comprados</span><input id="ig-frascos" data-f="ig" type="number" min="1" step="1" inputmode="numeric" value="1"></label><label class="fld"><span>Día de compra</span><input id="ig-fecha" data-f="ig" type="date" value="${todayISO()}"></label></div>
     <h3>Compra</h3>
     <div class="g3">${n('ig-costo', 'Precio de compra por frasco ($)', 'placeholder="$"')}${n('ig-trans', 'Transporte e impuestos ($)', 'placeholder="Opcional"')}${n('ig-mercado', 'Precio de mercado ($)', 'placeholder="Opcional"')}</div>
     <h3>Precios de venta</h3>
@@ -2450,7 +2499,8 @@ async function saveIngreso() {
   if (ml < 1) return showErr('Indica los ml de cada frasco.', 'ig-ml');
   if (fr < 1) return showErr('Indica cuántos frascos compraste.', 'ig-frascos');
   if (cu <= 0) return showErr('Pon el precio de compra de cada frasco.', 'ig-costo');
-  if (!isISO(val('ig-fecha'))) return showErr('Pon la fecha de la compra.', 'ig-fecha');
+  if (!isISO(val('ig-fecha'))) return showErr('Pon el día en que lo compraste.', 'ig-fecha');
+  if (!t('ig-prov')) return showErr('Pon a qué proveedor se lo compraste.', 'ig-prov');
   const ex = buscarPerfume(marca, modelo), pr = {};
   [[100, 'ig-p100'], [5, 'ig-p5'], [10, 'ig-p10']].forEach(([k, id]) => { const v = r2(num(val(id))); if (v > 0) pr[k] = v; });
   const publicar = $('#ig-pub').checked;
@@ -2716,11 +2766,11 @@ const cumpleTxt = d => d === 0 ? 'hoy' : d === 1 ? 'mañana' : 'en ' + d + ' dí
 /* ---- estadísticas ---- */
 const pedidosDe = c => S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.clienteId === c.id || clienteIdDe(o) === c.id));
 function statsCliente(c) {
-  const ps = pedidosDe(c), tot = ps.reduce((t, o) => t + num(o.total), 0), cnt = {};
+  const ps = pedidosDe(c), tot = ps.filter(esVenta).reduce((t, o) => t + num(o.total), 0), cnt = {};
   const ult = ps.reduce((m, o) => String(o.fecha) > m ? String(o.fecha) : m, '');
   ps.forEach(o => (o.items || []).forEach(i => { cnt[i.perfumeId] = (cnt[i.perfumeId] || 0) + num(i.qty); }));
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pid]) => nombreP(perfumeById(pid)));
-  return { n:ps.length, total:r2(tot), abonado:r2(sum(ps, o => num(o.pagado))), saldo:r2(sum(ps, o => payInfo(o).saldo)), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
+  return { n:ps.length, total:r2(tot), abonado:r2(sum(ps, o => num(o.pagado))), saldo:r2(sum(ps.filter(esVenta), o => payInfo(o).saldo)), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
 }
 
 /* ---- crear o completar la ficha al guardar un pedido ---- */
@@ -3472,7 +3522,7 @@ function cierreRango() {
   const m = monStart(h); return { k:'sem', t:'Esta semana', d0:m, d1:h, p0:addDays(m, -7), p1:addDays(h, -7), vs:'la semana pasada a esta altura' };
 }
 function resumenP(d0, d1) {
-  const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
+  const os = S.pedidos.filter(o => esVenta(o) && (o.fecha || '') >= d0 && (o.fecha || '') <= d1);
   const gs = S.gastos.filter(g => (g.fecha || '') >= d0 && (g.fecha || '') <= d1);
   const ventas = sum(os, o => o.ventaNeta), gan = sum(os, o => o.ganancia), gast = sum(gs, g => g.monto);
   const pp = {}; entregados(os).forEach(o => (o.items || []).forEach(i => { if (i.perfumeId === 'REG') return; const a = pp[i.perfumeId] || (pp[i.perfumeId] = { n:nombreP(perfumeById(i.perfumeId)), ing:0, u:0 }); a.ing += num(i.qty) * num(i.precio); a.u += num(i.qty); }));
@@ -3486,7 +3536,7 @@ function delta(a, b) {
 }
 function metaProg() {
   const h = todayISO(), m0 = monthStart(h), mm = C().metaMes || {};
-  const os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= m0 && (o.fecha || '') <= h);
+  const os = S.pedidos.filter(o => esVenta(o) && (o.fecha || '') >= m0 && (o.fecha || '') <= h);
   const dia = +h.slice(8, 10), dias = +monthLast(+h.slice(0, 4), +h.slice(5, 7) - 1).slice(8, 10), v = sum(os, o => o.ventaNeta), g = sum(os, o => o.ganancia);
   return { v, g, mv:num(mm.ventas), mg:num(mm.ganancia), dia, dias, quedan:dias - dia, proy:v / dia * dias };
 }
@@ -3687,7 +3737,7 @@ Object.assign(ACT_NEG, {
 const saldoDe = o => r2(num(o.total) - num(o.pagado));
 function cobrosAtrasados() {
   const hoy = todayISO();
-  return S.pedidos.filter(o => o.estado !== 'Cancelado' && saldoDe(o) > 0.004 && (isISO(o.cobro) ? o.cobro <= hoy : !(o.estado !== 'Entregado' && o.fechaEntrega && o.fechaEntrega > hoy)))
+  return S.pedidos.filter(o => esVenta(o) && saldoDe(o) > 0.004 && (isISO(o.cobro) ? o.cobro <= hoy : !(o.estado !== 'Entregado' && o.fechaEntrega && o.fechaEntrega > hoy)))
     .map(o => ({ o, d:hoyD(isISO(o.cobro) ? o.cobro : o.estado === 'Entregado' ? (o.fechaEntrega || o.fecha) : o.fecha) })).filter(r => isISO(r.o.cobro) || r.d >= DIAS_COBRO)
     .sort((a, b) => ((a.o.cobroRecordado && hoyD(a.o.cobroRecordado) < 2 ? 1 : 0) - (b.o.cobroRecordado && hoyD(b.o.cobroRecordado) < 2 ? 1 : 0)) || b.d - a.d);
 }
@@ -3696,7 +3746,7 @@ function cobroMsg(o) {
 }
 VIEWS.cobros = function () {
   const l = cobrosAtrasados(), tot = sum(l, r => saldoDe(r.o));
-  const todo = S.pedidos.filter(o => o.estado !== 'Cancelado' && saldoDe(o) > 0.004), totAll = sum(todo, saldoDe);
+  const todo = S.pedidos.filter(o => esVenta(o) && saldoDe(o) > 0.004), totAll = sum(todo, saldoDe);
   const kp = (lbl, v, sub) => '<div class="kpi"><small>' + lbl + '</small><b>' + v + '</b><i>' + sub + '</i></div>';
   return '<div class="pagehead"><div><h1>Cobros pendientes</h1><p>Lo que te deben, por quincena</p></div></div>' +
     '<div class="kpis">' + kp('Toca cobrar', money(tot), l.length + (l.length === 1 ? ' pedido' : ' pedidos')) + kp('Por cobrar en total', money(totAll), todo.length + (todo.length === 1 ? ' pedido' : ' pedidos')) + '</div>' +
@@ -3766,7 +3816,7 @@ Object.assign(ACT_NEG, {
    ====================================================================== */
 /* Inversión y rentabilidad: todo lo comprado (perfumes, insumos y gastos) contra lo que dejan las ventas, desde el inicio del negocio. */
 function inversionDatos() {
-  const os = S.pedidos.filter(o => o.estado !== 'Cancelado'), con = {};
+  const os = S.pedidos.filter(esVenta), con = {};
   S.compras.forEach(c => { con[c.perfumeId] = 1; });
   const perf = sum(S.compras, c => num(c.frascos) * num(c.costoUnit) + num(c.transporte) + num(c.otros));
   const ent = S.insumos.flatMap(i => (i.entradas || []).filter(e => num(e.n) > 0 && num(e.c) > 0).map(e => ({ n:i.nombre, f:e.f, c:num(e.c), u:num(e.n) })));
@@ -3821,7 +3871,7 @@ function precioMl(p) { const pr = p.precios || {}; return num(pr[10]) > 0 ? num(
 VIEWS.capital = function () {
   const ps = S.perfumes.filter(p => D[p.id] && D[p.id].ent > 0);
   const invertido = sum(ps, p => D[p.id].costoTotal), stockCosto = sum(ps, p => D[p.id].valor);
-  const os = S.pedidos.filter(o => o.estado !== 'Cancelado'), ingresos = sum(os, o => o.ventaNeta);
+  const os = S.pedidos.filter(esVenta), ingresos = sum(os, o => o.ventaNeta);
   const potencial = sum(ps, p => Math.max(0, D[p.id].stock) * precioMl(p)), rec = invertido > 0 ? ingresos / invertido : 0;
   const rows = ps.map(rotacion);
   const fila = (r, extra) => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nombreP(r.p)) + '</div><div class="s">Quedan ' + nf1(Math.max(0, r.s.stock)) + ' ml · vendiste ' + nf1(r.v30) + ' ml en 30 días' + (extra || '') + '</div></span><span class="r"><span class="amt">' + money(r.s.valor) + '</span><span class="code">al costo</span></span></div>';
@@ -4048,7 +4098,7 @@ function cbCard(r, titulo) {
     '<small style="color:var(--muted)">El regalo te cuesta ' + money(r.regalo) + (r.venta > 0 ? ' (' + Math.round(r.regalo / r.venta * 100) + ' % de la venta)' : '') + '. Sin regalo ganarías ' + money(r.ganSin) + '.' + (r.maxM != null ? ' Con ' + r.n + ' decants puedes regalar hasta ' + r.maxM + (r.maxM === 1 ? ' Sorpresa' : ' Sorpresas') + ' y mantener tu margen mínimo.' : '') + '</small></div>';
 }
 function regalosMes() {
-  const ini = todayISO().slice(0, 7) + '-01', os = S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.fecha || '') >= ini);
+  const ini = todayISO().slice(0, 7) + '-01', os = S.pedidos.filter(o => esVenta(o) && (o.fecha || '') >= ini);
   let n = 0, costo = 0; os.forEach(o => (o.muestras || []).forEach(m => { n += num(m.qty); const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, mlMu(m)); }));
   return { n, costo, venta:sum(os, o => o.ventaNeta), pedidos:os.length };
 }
@@ -4174,7 +4224,7 @@ function canRango() {
 }
 function canStats(ini, fin) {
   const m = {};
-  S.pedidos.filter(o => o.estado !== 'Cancelado' && o.fecha >= ini && o.fecha <= fin).forEach(o => {
+  S.pedidos.filter(o => esVenta(o) && o.fecha >= ini && o.fecha <= fin).forEach(o => {
     const k = o.canal || 'Sin canal', r = m[k] || (m[k] = { canal:k, n:0, ventas:0, gan:0, clientes:new Set() });
     r.n++; r.ventas += num(o.ventaNeta); r.gan += num(o.ganancia); r.clientes.add(telKey(o.tel) || norm(o.nombre));
   });
@@ -5552,6 +5602,7 @@ document.addEventListener('keydown', e => {
 const ACT = {
   tab: el => goTab(el.dataset.k),
   invG: el => { S.invG = el.dataset.k; S.qInv = ''; const y = window.scrollY; render(); window.scrollTo(0, y); },
+  openCompraDatos, saveCompraDatos,
   compraVer: el => { S.compraVer = el.dataset.k; render(); },
   ventaVer: el => { S.ventaVer = el.dataset.k; render(); },
   goTab: el => { if (sheetOpen) closeSheet(); goTab(el.dataset.k); },
