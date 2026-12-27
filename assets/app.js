@@ -55,7 +55,7 @@ const FIJO_REGALO = 2;
 const FIJOS = [
   { id:'classic', dis:1, ml:5, nombre:'Pack Classic', precio:20, frase:'Tres clásicos de diseñador: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-003','dia'], ['PF-011','noche'], ['PF-030','esp']] },
   { id:'premium', dis:1, ml:5, nombre:'Pack Premium', precio:25, frase:'Fresco de día, intenso de noche y elegante para una ocasión especial.', ps:[['PF-004','dia'], ['PF-002','noche'], ['PF-011','esp']] },
-  { id:'legend', dis:1, ml:5, regalo:5, nombre:'Pack Legend', precio:30, frase:'Los más buscados: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-002','esp']] },
+  { id:'legend', dis:1, ml:5, nombre:'Pack Legend', precio:30, frase:'Los más buscados: uno para el día, uno para la noche y uno para una ocasión especial.', ps:[['PF-001','dia'], ['PF-008','noche'], ['PF-002','esp']] },
   { id:'nueve', ml:10, nombre:'Pack Classic', precio:20, frase:'Limón y menta, manzana y canela, cardamomo y vainilla.', ps:[['PF-040','dia'], ['PF-069','noche'], ['PF-026','esp']] },
   { id:'khamrah', ml:10, nombre:'Pack Premium', precio:20, frase:'Bergamota y yuzu, canela y praliné, incienso y tabaco.', ps:[['PF-006','dia'], ['PF-034','noche'], ['PF-036','cita']] },
   { id:'supremo', ml:10, nombre:'Pack Legend', precio:25, frase:'Manzana y limón, coñac y toffee, piña y vainilla.', ps:[['PF-027','dia'], ['PF-049','noche'], ['PF-064','cita']] }
@@ -891,7 +891,7 @@ $('#f-fuente').innerHTML = '<option value="">Elige una opción</option>' + FUENT
     if(PACKS.some(k => k.ids || k.ml !== 10 || k.regalo !== 2)){
       const fr = k => [...k.niveles].sort((a, b) => a.min - b.min).map(t => 'con ' + t.min + ' decants de ' + k.ml + ' ml' + (k.ids ? ' de los perfumes de la promo' : '') + ' recibes ' + dsc(t.muestras) + ' de ' + k.regalo + ' ml' + (k.desc > 0 ? ' y ' + money(k.desc) + ' menos en el total' : '')).join('; ');
       box.innerHTML = PACKS.map(k => '<p><b>' + esc(k.nombre) + ':</b> ' + esc(fr(k)) + '.</p>').join('') + '<p>El Decant Sorpresa siempre lo elige ' + esc(CONFIG.tienda) + '.</p>'
-        + (FIJOS.length ? '<p><b>Packs de diseñador:</b> 3 decants de 5 ml a precio especial: ' + esc(FIJOS.filter(c => c.dis && fijoOk(c)).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa gratis de ' + FIJO_REGALO + ' ml (de 5 ml en el Pack Legend de diseñador).</p><p><b>Packs Árabes:</b> 3 decants de 10 ml a precio especial: ' + esc(FIJOS.filter(c => !c.dis).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa de ' + FIJO_REGALO + ' ml gratis.</p>' : '');
+        + (FIJOS.length ? '<p><b>Packs de diseñador:</b> 3 decants de 5 ml a precio especial: ' + esc(FIJOS.filter(c => c.dis && fijoOk(c)).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa gratis de ' + FIJO_REGALO + ' ml.</p><p><b>Packs Árabes:</b> 3 decants de 10 ml a precio especial: ' + esc(FIJOS.filter(c => !c.dis).map(c => c.nombre + ' por ' + money(c.precio)).join(', ')) + '. Cada uno incluye 1 Decant Sorpresa de ' + FIJO_REGALO + ' ml gratis.</p>' : '');
       return;
     }
     let h = iguales
