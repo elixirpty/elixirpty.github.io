@@ -34,54 +34,7 @@
   <main id="main">
 <section class="wrap promo" id="promo" aria-labelledby="promo-title" hidden>
       <div class="poster">
-        <svg class="bow" viewBox="0 0 150 150" aria-hidden="true" focusable="false">
-  <defs>
-    <linearGradient id="bwBand" gradientUnits="userSpaceOnUse" x1="35" y1="35" x2="56" y2="56"><stop offset="0" stop-color="#5E040D"/><stop offset=".2" stop-color="#B70D19"/><stop offset=".48" stop-color="#F23A44"/><stop offset=".62" stop-color="#D4121F"/><stop offset=".86" stop-color="#8E0A14"/><stop offset="1" stop-color="#4E040B"/></linearGradient>
-    <linearGradient id="bwLp" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="72" y2="0"><stop offset="0" stop-color="#8A0913"/><stop offset=".25" stop-color="#D4121F"/><stop offset=".6" stop-color="#F8404A"/><stop offset="1" stop-color="#B80D19"/></linearGradient>
-    <linearGradient id="bwIn" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="70" y2="0"><stop offset="0" stop-color="#3E0309"/><stop offset=".6" stop-color="#6E050E"/><stop offset="1" stop-color="#9A0A15"/></linearGradient>
-    <linearGradient id="bwTail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A0913"/><stop offset=".3" stop-color="#DC1726"/><stop offset=".55" stop-color="#FF525A"/><stop offset=".8" stop-color="#C20F1C"/><stop offset="1" stop-color="#7A0610"/></linearGradient>
-    <linearGradient id="bwKnot" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8A0913"/><stop offset=".3" stop-color="#E5192A"/><stop offset=".5" stop-color="#FF5A62"/><stop offset=".8" stop-color="#C20F1C"/><stop offset="1" stop-color="#7A0610"/></linearGradient>
-    <filter id="bwB1" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".6"/></filter>
-    <filter id="bwB3" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.6"/></filter>
-    <!-- lazada (derecha); la izquierda es su espejo -->
-    <g id="bwLoop">
-      <path d="M5 -2 C15 -34 62 -40 66 -14 C69 8 36 12 5 3 Z" fill="url(#bwIn)"/>
-      <path d="M5 -2 C15 -34 62 -40 66 -14 C69 8 36 12 5 3 Z" fill="none" stroke="#2A0106" stroke-opacity=".5" stroke-width="15.5" stroke-linejoin="round" filter="url(#bwB1)" transform="translate(.8 1.6)"/>
-      <path d="M5 -2 C15 -34 62 -40 66 -14 C69 8 36 12 5 3 Z" fill="none" stroke="url(#bwLp)" stroke-width="14" stroke-linejoin="round"/>
-      <path d="M12 -12 C26 -30 54 -32 62 -20" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.6" stroke-linecap="round" filter="url(#bwB1)"/>
-      <path d="M16 6 C34 11 58 7 66 -4" fill="none" stroke="#FF9AA0" stroke-opacity=".45" stroke-width="1.8" stroke-linecap="round" filter="url(#bwB1)"/>
-      <path d="M12 -1 C30 -18 54 -21 60 -12" fill="none" stroke="#3E0309" stroke-opacity=".55" stroke-width="1.3" filter="url(#bwB1)"/>
-    </g>
-    <g id="bwTailR">
-      <path d="M-7.5 2 L7.5 2 L8.5 52 L0 43 L-8.5 52 Z" fill="url(#bwTail)"/>
-      <path d="M-3 8 L-3.4 40" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-linecap="round" filter="url(#bwB1)"/>
-      <path d="M3.4 8 L3.8 38" stroke="#3E0309" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" filter="url(#bwB1)"/>
-    </g>
-  </defs>
-
-  <!-- cinta diagonal -->
-  <polygon points="0,74 74,0 108,0 0,108" fill="url(#bwBand)"/>
-  <polygon points="0,74 74,0 78,0 0,78" fill="#fff" opacity=".24"/>
-
-  <g transform="translate(51 42) rotate(-45) scale(.63)">
-    <!-- sombra -->
-    <g filter="url(#bwB3)" opacity=".3" transform="translate(-1 7)">
-      <ellipse cx="38" cy="-12" rx="34" ry="16" fill="#000"/><ellipse cx="-38" cy="-12" rx="34" ry="16" fill="#000"/>
-      <path d="M-26 8 L-30 56 L-6 56 L4 8 Z M26 8 L30 56 L6 56 L-4 8 Z" fill="#000"/>
-    </g>
-    <!-- colas -->
-    <use href="#bwTailR" transform="rotate(24) translate(0 4)"/>
-    <use href="#bwTailR" transform="scale(-1 1) rotate(24) translate(0 4)"/>
-    <!-- lazadas -->
-    <use href="#bwLoop"/>
-    <use href="#bwLoop" transform="scale(-1 1)"/>
-    <!-- nudo -->
-    <path d="M-10.5 -11 C-3 -14 3 -14 10.5 -11 C13 -4 13 4 10.5 11 C3 14 -3 14 -10.5 11 C-13 4 -13 -4 -10.5 -11 Z" fill="url(#bwKnot)"/>
-    <path d="M-6.5 -8 C-2 -10.5 3 -10.5 6.5 -8" stroke="#fff" stroke-opacity=".8" stroke-width="1.8" fill="none" stroke-linecap="round" filter="url(#bwB1)"/>
-    <path d="M-8 -2 C-3 0 3 0 8 -2" stroke="#3E0309" stroke-opacity=".5" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-    <path d="M-8 4 C-3 6 3 6 8 4" stroke="#3E0309" stroke-opacity=".45" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-  </g>
-</svg>
+        <img class="bow" src="img/promo/lazo-rojo.webp?v=1" width="600" height="600" alt="" aria-hidden="true">
         <h1 id="promo-title"><span class="t1">Promo</span><span class="t2">Elixir Packs</span></h1>
         <div class="orn" aria-hidden="true"><i></i></div>
         <p class="cb-lead" id="cb-lead" hidden>Un perfume para el día, uno para la noche y uno para una ocasión especial. De diseñador en decants de 5 ml y árabes en decants de 10 ml. Cada pack incluye un Decant Sorpresa gratis.</p>
