@@ -1302,8 +1302,8 @@ function alertas() {
   if (pendiente()) a.push({ text:'La página web tiene cambios sin publicar.', act:'openSync' });
   alertasNeg().forEach(x => a.push(x));
   alertasExtra().forEach(x => a.push(x));
-  const lleg = S.perfumes.filter(p => disponibleP(p) && esperaDe(p.id).length);
-  if (lleg.length) a.push({ text:'Ya llegó lo que esperaban tus clientes: ' + lleg.slice(0, 3).map(p => p.modelo + ' (' + esperaDe(p.id).length + ')').join(', ') + (lleg.length > 3 ? ' y ' + (lleg.length - 3) + ' más' : '') + '. Avísales.', act:'goTab', k:'espera' });
+  const espLl = esperaPend().filter(esperaLlego), lleg = [...new Set(espLl.map(e => e.perfumeId))].map(perfumeById).filter(Boolean);
+  if (lleg.length) a.push({ text:'Ya llegó lo que esperaban tus clientes: ' + lleg.slice(0, 3).map(p => p.modelo + ' (' + espLl.filter(e => e.perfumeId === p.id).length + ')').join(', ') + (lleg.length > 3 ? ' y ' + (lleg.length - 3) + ' más' : '') + '. Avísales.', act:'goTab', k:'espera' });
   const agot = S.perfumes.filter(p => p.estado !== 'INACTIVO' && ['Agotado', 'Por agotarse', 'Revisar stock'].includes(stockInfo(p).label));
   if (agot.length) a.push({ bad:true, text:'Stock bajo: ' + agot.slice(0, 3).map(p => { const e = existencias()[p.id]; return p.modelo + ' (' + (e.falta ? 'falta comprar ' + e.falta : Math.round(e.ml) + ' ml') + ')'; }).join(', ') + (agot.length > 3 ? ' y ' + (agot.length - 3) + ' más' : '') + '.', act:'goTab', k:'inventario', s:'stock|' + agot.map(p => p.id).sort().join('.') });
   const insB = S.insumos.map(i => ({ i, f:insInfo(i) })).filter(r => r.f.tone);
@@ -3448,7 +3448,37 @@ function invAtajos() {
 /* ======================================================================
    4) LISTA DE ESPERA de perfumes agotados
    ====================================================================== */
-const esperaPend = () => S.espera.filter(e => !e.avisado);
+/* Pedidos sin entregar que no alcanzan con lo que hay físicamente: entran solos a la lista de espera y salen al entregarlos o cancelarlos.
+   Lo que hay se reparte por orden de llegada. Si después del pedido se registró una compra que lo cubre, sale como «Ya llegó». No se guardan: se calculan de Pedidos y Compras. */
+function esperaAuto() {
+  const vivos = S.pedidos.filter(o => o.estado !== 'Entregado' && o.estado !== 'Cancelado')
+    .sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || num(a.creado) - num(b.creado));
+  const inv = {}, out = [];
+  const fisico = p => {
+    if (inv[p.id]) return inv[p.id];
+    const tam = mlFrasco(p); let n = 0, ent = 0, fr = 0, dec = 0, aj = 0;
+    S.compras.forEach(c => { if (c.perfumeId === p.id) { n += num(c.frascos); ent += num(c.frascos) * num(c.mlFrasco); } });
+    S.ajustes.forEach(a => { if (a.perfumeId === p.id) aj += num(a.ml); });
+    S.pedidos.forEach(o => {
+      if (o.estado !== 'Entregado') return;
+      (o.items || []).forEach(i => { if (i.perfumeId !== p.id) return; if (num(i.ml) === 100) fr += num(i.qty); else dec += num(i.ml) * num(i.qty); });
+      (o.muestras || []).forEach(m => { if (m.perfumeId === p.id) dec += mlMu(m) * num(m.qty); });
+    });
+    const sell = Math.max(0, n - fr - Math.max(Math.ceil(dec / tam), num(p.frascosAbiertos)));
+    return inv[p.id] = { tam, sell, ml:Math.max(0, ent + aj - fr * tam - dec - sell * tam) };
+  };
+  vivos.forEach(o => (o.items || []).forEach((i, k) => {
+    const p = i.perfumeId === 'REG' ? null : S.perfumes.find(x => x.id === i.perfumeId), q = num(i.qty); if (!p || q <= 0) return;
+    const f = fisico(p); let ok;
+    if (num(i.ml) === 100) { ok = f.sell >= q; if (ok) f.sell -= q; }
+    else { const ml = num(i.ml) * q; ok = f.ml + f.sell * f.tam >= ml; if (ok) { while (f.ml < ml) { f.sell--; f.ml += f.tam; } f.ml -= ml; } }
+    if (ok && !S.compras.some(c => c.perfumeId === p.id && String(c.fecha || '') >= String(o.fecha || ''))) return;   // ya lo tenía cuando se pidió
+    out.push({ id:'AUTO-' + o.id + '-' + k, auto:true, pedido:o.id, llego:ok, perfumeId:p.id, nombre:nomC(o) || 'Sin nombre', tel:o.tel || '', ml:num(i.ml), qty:q, fecha:o.fecha || '', code:o.code || o.id, avisado:false });
+  }));
+  return out;
+}
+const esperaPend = () => S.espera.filter(e => !e.avisado).concat(esperaAuto());
+const esperaLlego = e => e.auto ? e.llego : disponibleP(perfumeById(e.perfumeId));
 const esperaDe = pid => esperaPend().filter(e => e.perfumeId === pid);
 function disponibleP(p) {
   if (!p || p.estado === 'INACTIVO' || p.agotado === true || agotadoTotal(p)) return false;
@@ -3456,9 +3486,14 @@ function disponibleP(p) {
 }
 function avisoMsg(e) {
   const p = perfumeById(e.perfumeId), nom = (e.nombre || '').trim().split(' ')[0] || '';
+  if (e.auto) return 'Hola ' + nom + ', te escribo de ELIXIR. Ya llegó ' + nombreP(p) + ' de tu pedido. ¿Cuándo te queda bien que coordinemos la entrega?';
   return 'Hola ' + nom + ', te escribo de ELIXIR. Ya llegó ' + nombreP(p) + (num(e.ml) ? ' en decant de ' + num(e.ml) + ' ml' : '') + ', el perfume que estabas esperando. Puedes pedirlo en nuestra página: ' + WEB_URL + ' ¿Te lo aparto?';
 }
 function esperaFila(e, llego) {
+  if (e.auto) {
+    const det = [e.tel, presName(e.perfumeId, e.ml) + (e.qty > 1 ? ' × ' + e.qty : ''), 'pedido ' + e.code, e.fecha ? 'desde ' + fmtDShort(e.fecha) : ''].filter(Boolean).map(esc).join(' · ');
+    return '<div class="row" style="grid-template-columns:1fr auto"><button class="linkrow" type="button" data-act="openOrder" data-id="' + esc(e.pedido) + '"><div class="t">' + esc(e.nombre) + '</div><div class="s">' + det + '</div></button>' + (e.llego ? filaWa(e.tel, avisoMsg(e), '', '', 'Avisar') : '<span class="chip">Por comprar</span>') + '</div>';
+  }
   const sub = [e.tel, num(e.ml) ? num(e.ml) + ' ml' : 'cualquier tamaño', e.fecha ? 'desde ' + fmtDShort(e.fecha) : '', e.nota].filter(Boolean).map(esc).join(' · ');
   const btn = e.tel ? `<a class="btn ${llego ? '' : 'line '}small" target="_blank" rel="noopener" href="${esc(waLink(e.tel, avisoMsg(e)))}" data-act="esperaAvisado" data-id="${esc(e.id)}">${ic('send')}Avisar</a>` : `<button class="btn ${llego ? '' : 'line '}small" type="button" data-act="esperaAvisado" data-id="${esc(e.id)}">Ya avisé</button>`;
   return `<div class="row" style="grid-template-columns:1fr auto"><button class="linkrow" type="button" data-act="openEspera" data-id="${esc(e.id)}"><div class="t">${esc(e.nombre || 'Sin nombre')}</div><div class="s">${sub}</div></button>${btn}</div>`;
@@ -3466,12 +3501,12 @@ function esperaFila(e, llego) {
 VIEWS.espera = function () {
   const pend = esperaPend();
   const grupos = [...new Set(pend.map(e => e.perfumeId))].map(pid => ({ pid, p:perfumeById(pid), l:pend.filter(e => e.perfumeId === pid).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))) }))
-    .map(g => Object.assign(g, { llego:disponibleP(g.p) })).sort((a, b) => (b.llego - a.llego) || nombreP(a.p).localeCompare(nombreP(b.p)));
+    .map(g => Object.assign(g, { llego:g.l.some(esperaLlego) })).sort((a, b) => (b.llego - a.llego) || nombreP(a.p).localeCompare(nombreP(b.p)));
   const hechos = S.espera.filter(e => e.avisado).sort((a, b) => String(b.fechaAviso || '').localeCompare(String(a.fechaAviso || ''))).slice(0, 8);
   const llegaron = grupos.filter(g => g.llego).length;
   return '<div class="pagehead"><div><h1>Lista de espera</h1><p>' + (pend.length ? pend.length + (pend.length === 1 ? ' persona espera' : ' personas esperan') + (llegaron ? ' · ' + llegaron + (llegaron === 1 ? ' perfume ya llegó' : ' perfumes ya llegaron') : '') : 'Anota quién quiere que le avises') + '</p></div><button class="btn small" type="button" data-act="newEspera">' + ic('plus') + 'Anotar</button></div>' +
-    (grupos.length ? '<div class="stack" style="margin-top:14px">' + grupos.map(g => '<div class="card flat cmp"><div class="cmp-h"><div><div class="mk">' + esc(g.p ? g.p.marca : '') + '</div><div class="nm">' + esc(g.p ? g.p.modelo : '(perfume eliminado)') + '</div></div><span class="chip ' + (g.llego ? 'ok' : 'bad') + '">' + (g.llego ? 'Ya llegó' : 'Sigue agotado') + '</span></div>' + g.l.map(e => esperaFila(e, g.llego)).join('') + '</div>').join('') + '</div>'
-      : '<div class="card empty" style="margin-top:14px"><b>Nadie en espera</b>Cuando un cliente te pida que le avises de un perfume agotado, anótalo aquí. Cuando llegue, el panel te lo recuerda y te deja el mensaje listo.</div>') +
+    (grupos.length ? '<div class="stack" style="margin-top:14px">' + grupos.map(g => '<div class="card flat cmp"><div class="cmp-h"><div><div class="mk">' + esc(g.p ? g.p.marca : '') + '</div><div class="nm">' + esc(g.p ? g.p.modelo : '(perfume eliminado)') + '</div></div><span class="chip ' + (g.llego ? 'ok' : 'bad') + '">' + (g.llego ? 'Ya llegó' : g.l.every(e => e.auto) ? 'Falta comprar' : 'Sigue agotado') + '</span></div>' + g.l.map(e => esperaFila(e, esperaLlego(e))).join('') + '</div>').join('') + '</div>'
+      : '<div class="card empty" style="margin-top:14px"><b>Nadie en espera</b>Los pedidos de perfumes que te faltan entran solos y salen al entregarlos. Si un cliente solo quiere que le avises, anótalo aquí. Cuando llegue, el panel te lo recuerda y te deja el mensaje listo.</div>') +
     (hechos.length ? '<h2 class="sec">Ya avisados</h2><div class="card flat">' + hechos.map(e => { const p = perfumeById(e.perfumeId); return '<button class="row" type="button" data-act="openEspera" data-id="' + esc(e.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(e.nombre) + '</div><div class="s">' + esc(nombreP(p)) + (e.fechaAviso ? ' · avisado ' + fmtDShort(e.fechaAviso) : '') + '</div></span><span class="chip ok">Avisado</span></button>'; }).join('') + '</div>' : '');
 };
 function openEspera(id, pid) {
