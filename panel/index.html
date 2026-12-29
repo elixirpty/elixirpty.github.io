@@ -852,7 +852,7 @@ function derive() {
 }
 function stockInfo(p) {
   const s = D[p.id], cfg = C();
-  if (!s || s.ent <= 0) return { label:'Sin compras', cls:'', pct:0, tone:'' };
+  if (!s || (s.ent <= 0 && !(p.regalado === true && s.aj > 0))) return { label:'Sin compras', cls:'', pct:0, tone:'' };
   const base = Math.max(s.ent + Math.max(0, s.aj), 1);
   const pc = Math.max(0, Math.min(100, s.stock / base * 100));
   if (s.stock < 0) return { label:'Revisar stock', cls:'bad', pct:0, tone:'out' };
@@ -1580,6 +1580,8 @@ function existencias() {
     const tam = mlFrasco(p), n = cp[p.id] || 0, usados = ab[p.id] || 0, abiertos = Math.max(usados, num(p.frascosAbiertos)), libres = n - num(s.ven[100]) - abiertos;
     // el frasco abierto no se toca por un frasco vendido que todavía falta comprar: ese sale en «falta»
     let sellados = Math.max(0, libres), ml = n ? (rs[p.id] || 0) + (abiertos - usados) * tam + (co[p.id] || 0) : 0;
+    // regalado sin compras: lo que queda son los ml anotados en «Ajustar stock» menos lo que ya salió
+    if (!n && p.regalado === true) ml = num(s.aj) > 0 ? s.stock : 0;
     while (ml < 0 && sellados > 0) { sellados--; ml += tam; }
     ml = Math.max(0, r2(ml));
     ex[p.id] = { comprados:n, sellados, ml, d5:Math.floor(ml / 5), d10:Math.floor(ml / 10), usados, abiertos, falta:n ? Math.max(0, -libres) : 0 };
