@@ -189,10 +189,10 @@ function gift(its){
   return { list, n: list.reduce((t, r) => t + r.n, 0) };
 }
 const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-/* tipo: retiro (Metro) · cotizar (a domicilio): en los dos el costo se confirma por WhatsApp */
-function envioDe(st){ const en = st.form.entrega; return !en ? { tipo:'elegir', monto:null } : en !== 'Domicilio' ? { tipo:'retiro', monto:null } : { tipo:'cotizar', monto:null }; }
+/* Toda entrega es a domicilio o envío al interior: el costo se confirma por WhatsApp */
+function envioDe(){ return { tipo:'cotizar', monto:null }; }
 function totalFinal(st){ return r2(totals(cartItems(st.cart)).total); }
-function totalLabel(st){ return { retiro:'Total (sin envío)', elegir:'Total de productos', cotizar:'Total (sin envío)' }[envioDe(st).tipo]; }
+function totalLabel(){ return 'Total (sin envío)'; }
 function buildMessage(st){
   const its = cartItems(st.cart), t = totals(its), f = st.form, L = [];
   const nF = its.filter(i => Number(i.ml) >= 100).length, tipoP = !nF ? 'Decants' : (nF === its.length ? 'Perfumes' : 'Decants y Perfumes');
@@ -232,7 +232,6 @@ function validate(st){
   if(!f.tel.trim()) e.push(['f-tel', 'Escribe tu número de WhatsApp.', 'WhatsApp']);
   else if(digitos < 8 || digitos > 15) e.push(['f-tel', 'Revisa tu número de WhatsApp.', 'WhatsApp']);
   if(f.correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.correo.trim())) e.push(['f-correo', 'Revisa tu correo.', 'correo']);
-  if(!f.entrega) e.push(['e-ret', 'Elige cómo quieres recibirlo.', 'entrega']);
   if(!f.pago) e.push(['f-pago', 'Elige tu método de pago.', 'método de pago']);
   return e;
 }
@@ -425,13 +424,11 @@ const SHELL = {
         <fieldset class="field">
           <legend>¿Cómo quieres recibirlo?</legend>
           <div class="seg2">
-            <label><input type="radio" name="entrega" id="e-ret" value="Estación del Metro"><span class="opt">Estación del Metro</span></label>
             <label><input type="radio" name="entrega" id="e-dom" value="Domicilio"><span class="opt" id="e-dom-t">A domicilio</span></label>
           </div>
         </fieldset>
 
         <p class="hint" id="dom-note" hidden></p>
-        <p class="hint" id="ret-note" hidden>Pagas al recibir. Te confirmamos por WhatsApp el costo de la entrega, la estación, la fecha y la hora.</p>
 
 
         <div class="field">
@@ -673,27 +670,24 @@ function renderCart(){
     + g.list.filter(r => r.n).map(r => '<div><dt>' + esc(r.pack.nombre) + '</dt><dd>' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + '</dd></div>').join('')
     + (t.dtoP > 0 ? '<div><dt>Rebaja Promo Elixir Pack</dt><dd>−' + money(t.dtoP) + '</dd></div>' : '')
     + (CONFIG.itbms > 0 ? '<div><dt>ITBMS (' + Math.round(CONFIG.itbms * 100) + '%)</dt><dd>' + money(t.tax) + '</dd></div>' : '')
-    + (function(){ const ev = envioDe(state); return ev.tipo === 'elegir' ? '' : '<div><dt>' + (ev.tipo === 'retiro' ? 'Entrega en el Metro' : 'Envío') + '</dt><dd>' + 'Por confirmar' + '</dd></div>'; })();
+    + (function(){ const ev = envioDe(state); return ev ? '<div><dt>Envío</dt><dd>Por confirmar</dd></div>' : ''; })();
   $('#tot').textContent = money(totalFinal(state));
   $('#tot-label').textContent = totalLabel(state);
   updateSend();
   updateBadges();
 }
-/* Metro (entrega en persona) solo en Panamá y Panamá Oeste. Delivery e interior se pagan por adelantado: sin efectivo. */
-const PROV_METRO = ['Panamá', 'Panamá Oeste'];
+/* Panamá y Panamá Oeste: delivery a domicilio, se paga al recibir. Interior: por adelantado, sin efectivo. */
+const PROV_LOCAL = ['Panamá', 'Panamá Oeste'];
 function reglasEntrega(){
-  const f = state.form, hayMetro = PROV_METRO.includes(f.prov);
-  if(!hayMetro){ f.entrega = 'Domicilio'; f.auto = 1; }              /* interior: solo hay envío */
-  else if(f.auto){ f.entrega = ''; delete f.auto; }                 /* volvió a Panamá: que elija */
-  $('#e-dom-t').textContent = hayMetro ? 'A domicilio' : 'Envío a ' + f.prov;
-  $('#e-dom').closest('.seg2').style.gridTemplateColumns = hayMetro ? '' : '1fr';
-  $('#e-ret').disabled = !hayMetro;
-  $('#e-ret').closest('label').style.display = hayMetro ? '' : 'none';
-  $('#e-dom').checked = f.entrega === 'Domicilio'; $('#e-ret').checked = f.entrega === 'Estación del Metro';
-  /* Efectivo siempre a la vista; con envío queda apagado porque ese pedido se paga antes */
-  const sinEf = f.entrega === 'Domicilio', clave = CONFIG.pagos.join('|') + sinEf;
+  const f = state.form, local = PROV_LOCAL.includes(f.prov);
+  f.entrega = 'Domicilio'; delete f.auto;
+  $('#e-dom-t').textContent = local ? 'A domicilio' : 'Envío a ' + f.prov;
+  $('#e-dom').closest('.seg2').style.gridTemplateColumns = '1fr';
+  $('#e-dom').checked = true;
+  /* Efectivo siempre a la vista; al interior queda apagado porque ese pedido se paga antes */
+  const sinEf = !local, clave = CONFIG.pagos.join('|') + sinEf;
   if(sinEf && f.pago === 'Efectivo') f.pago = '';
-  const sel = $('#f-pago'), html = '<option value="">Elige un método</option>' + CONFIG.pagos.map(p => { const no = sinEf && p === 'Efectivo'; return '<option value="' + esc(p) + '"' + (no ? ' disabled' : '') + '>' + esc(p) + (no ? ' (solo en el Metro)' : '') + '</option>'; }).join('');
+  const sel = $('#f-pago'), html = '<option value="">Elige un método</option>' + CONFIG.pagos.map(p => { const no = sinEf && p === 'Efectivo'; return '<option value="' + esc(p) + '"' + (no ? ' disabled' : '') + '>' + esc(p) + (no ? ' (solo en Panamá y Panamá Oeste)' : '') + '</option>'; }).join('');
   if(sel.dataset.ops !== clave){ sel.innerHTML = html; sel.dataset.ops = clave; }
   sel.value = f.pago;
 }
@@ -702,7 +696,7 @@ function filaDec(reg){ return '<i class="cb-fila" aria-hidden="true"><em class="
 /* Costo del envío: se lee solo después de elegir envío, con el monto de esa provincia (mismos precios de entregas.html) */
 function notaEnvio(f){
   const paga = ' Se paga junto con tu pedido, por Yappy o transferencia.';
-  if(PROV_METRO.includes(f.prov)) return 'Coordinamos tu dirección por WhatsApp y te decimos el costo exacto del envío antes de que pagues.' + paga;
+  if(PROV_LOCAL.includes(f.prov)) return 'Pagas al recibir. Coordinamos tu dirección por WhatsApp y te confirmamos el costo del delivery, según la distancia, antes de llevarte el pedido.';
   if(f.prov === 'Darién') return 'Te decimos por WhatsApp el costo exacto del envío a Darién antes de que pagues.' + paga;
   const uno = f.prov === 'Bocas del Toro' ? '$8.50' : '$6.50';
   return 'Envío a ' + f.prov + ', de sucursal a sucursal: Ferguson desde $5.00 (aprox.) o Uno Express desde ' + uno + '. Te confirmamos el monto según tu sucursal antes de que pagues.' + paga;
@@ -715,14 +709,12 @@ function updateSend(){
   const dom = state.form.entrega === 'Domicilio';
   $('#dom-note').hidden = !dom;
   $('#dom-note').textContent = dom ? notaEnvio(state.form) : '';
-  $('#ret-note').hidden = state.form.entrega !== 'Estación del Metro';
   $('#tot-label').textContent = totalLabel(state);
 }
 function syncForm(){
   const f = state.form;
   $('#f-nombre').value = f.nombre; $('#f-apellido').value = f.apellido; $('#f-tel').value = f.tel; $('#f-correo').value = f.correo; if(!PROVINCIAS.includes(f.prov)) f.prov = 'Panamá'; $('#f-prov').value = f.prov; $('#f-fuente').value = f.fuente || ''; $('#f-referido').value = f.referido; $('#ref-box').hidden = f.fuente !== F_REC;
   $('#f-pago').value = f.pago; $('#f-notas').value = f.notas;
-  $('#e-dom').checked = f.entrega === 'Domicilio'; $('#e-ret').checked = f.entrega === 'Estación del Metro';
 }
 function showErrors(errs){
   document.querySelectorAll('.bad').forEach(el => el.classList.remove('bad'));
@@ -789,7 +781,7 @@ $('#form').addEventListener('input', e => {
   paso('3-datos');
   const k = FIELDS[e.target.id];
   if(k){ state.form[k] = e.target.value; e.target.classList.remove('bad'); }
-  else if(e.target.name === 'entrega'){ state.form.entrega = e.target.value; $('#e-ret').classList.remove('bad'); }
+  else if(e.target.name === 'entrega'){ state.form.entrega = e.target.value; }
   if(e.target.id === 'f-fuente') $('#ref-box').hidden = e.target.value !== F_REC;
   saveForm(); updateSend();
   if(e.target.name === 'entrega' || e.target.id === 'f-prov') renderCart();
@@ -824,7 +816,7 @@ function copiarAlPanel(msg){
 let enviando = false;
 $('#send').addEventListener('click', async e => {
   const errs = validate(state);
-  if(errs.length){ e.preventDefault(); paso('4-falto'); errs.forEach(x => { if(x[0]) paso('4-falto', x[0].replace('f-', '').replace('e-ret', 'entrega')); }); showErrors(errs); return; }
+  if(errs.length){ e.preventDefault(); paso('4-falto'); errs.forEach(x => { if(x[0]) paso('4-falto', x[0].replace('f-', '')); }); showErrors(errs); return; }
   clearErrors();
   if(state.code){ copiarAlPanel(buildMessage(state)); terminarEnvio(); return; }      /* código ya asignado: el enlace abre WhatsApp tal cual */
   e.preventDefault();
