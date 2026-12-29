@@ -189,10 +189,10 @@ function gift(its){
   return { list, n: list.reduce((t, r) => t + r.n, 0) };
 }
 const pl = (n, a, b) => n + ' ' + (n === 1 ? a : b);
-/* tipo: retiro (sin envío) · cotizar (a domicilio: el costo se confirma por WhatsApp) */
-function envioDe(st){ const en = st.form.entrega; return !en ? { tipo:'elegir', monto:null } : en !== 'Domicilio' ? { tipo:'retiro', monto:0 } : { tipo:'cotizar', monto:null }; }
+/* tipo: retiro (Metro) · cotizar (a domicilio): en los dos el costo se confirma por WhatsApp */
+function envioDe(st){ const en = st.form.entrega; return !en ? { tipo:'elegir', monto:null } : en !== 'Domicilio' ? { tipo:'retiro', monto:null } : { tipo:'cotizar', monto:null }; }
 function totalFinal(st){ return r2(totals(cartItems(st.cart)).total); }
-function totalLabel(st){ return { retiro:'Total', elegir:'Total de productos', cotizar:'Total (sin envío)' }[envioDe(st).tipo]; }
+function totalLabel(st){ return { retiro:'Total (sin envío)', elegir:'Total de productos', cotizar:'Total (sin envío)' }[envioDe(st).tipo]; }
 function buildMessage(st){
   const its = cartItems(st.cart), t = totals(its), f = st.form, L = [];
   const nF = its.filter(i => Number(i.ml) >= 100).length, tipoP = !nF ? 'Decants' : (nF === its.length ? 'Perfumes' : 'Decants y Perfumes');
@@ -208,7 +208,7 @@ function buildMessage(st){
   L.push('* Entrega: ' + (f.entrega || '-'));
   const ev = envioDe(st);
   L.push('* Pago: ' + (f.pago || '-'));
-  if(ev.tipo === 'cotizar') L.push('* Envío: por confirmar');
+  if(ev.tipo !== 'elegir') L.push('* Envío: por confirmar');
   L.push('', '', 'Productos:', '');
   its.forEach((i, n) => L.push((n + 1) + ') ' + nomPed(i.p) + ' - ' + nameOf(i.p, i.ml) + ' x' + i.q + ' - ' + money(i.total)));
   gift(its).list.filter(r => r.n).forEach(r => L.push(r.pack.nombre + ': ' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + ' de ' + r.pack.regalo + ' ml (' + (r.pack.cat ? 'perfume ' + CAT_ADJ[r.pack.cat] + ', ' : '') + 'la elige ' + CONFIG.tienda + ')'));
@@ -425,13 +425,13 @@ const SHELL = {
         <fieldset class="field">
           <legend>¿Cómo quieres recibirlo?</legend>
           <div class="seg2">
-            <label><input type="radio" name="entrega" id="e-ret" value="Estación del Metro"><span class="opt">Estación del Metro (gratis)</span></label>
+            <label><input type="radio" name="entrega" id="e-ret" value="Estación del Metro"><span class="opt">Estación del Metro</span></label>
             <label><input type="radio" name="entrega" id="e-dom" value="Domicilio"><span class="opt" id="e-dom-t">A domicilio</span></label>
           </div>
         </fieldset>
 
         <p class="hint" id="dom-note" hidden></p>
-        <p class="hint" id="ret-note" hidden>Entrega gratis y pagas al recibir. Te confirmamos la estación, la fecha y la hora por WhatsApp.</p>
+        <p class="hint" id="ret-note" hidden>Pagas al recibir. Te confirmamos por WhatsApp el costo de la entrega, la estación, la fecha y la hora.</p>
 
 
         <div class="field">
@@ -673,7 +673,7 @@ function renderCart(){
     + g.list.filter(r => r.n).map(r => '<div><dt>' + esc(r.pack.nombre) + '</dt><dd>' + pl(r.n, 'Decant Sorpresa', 'Decants Sorpresa') + '</dd></div>').join('')
     + (t.dtoP > 0 ? '<div><dt>Rebaja Promo Elixir Pack</dt><dd>−' + money(t.dtoP) + '</dd></div>' : '')
     + (CONFIG.itbms > 0 ? '<div><dt>ITBMS (' + Math.round(CONFIG.itbms * 100) + '%)</dt><dd>' + money(t.tax) + '</dd></div>' : '')
-    + (function(){ const ev = envioDe(state); return ev.tipo === 'elegir' ? '' : '<div><dt>' + (ev.tipo === 'retiro' ? 'Entrega en el Metro' : 'Envío') + '</dt><dd>' + (ev.tipo === 'retiro' ? 'Gratis' : 'Por confirmar') + '</dd></div>'; })();
+    + (function(){ const ev = envioDe(state); return ev.tipo === 'elegir' ? '' : '<div><dt>' + (ev.tipo === 'retiro' ? 'Entrega en el Metro' : 'Envío') + '</dt><dd>' + 'Por confirmar' + '</dd></div>'; })();
   $('#tot').textContent = money(totalFinal(state));
   $('#tot-label').textContent = totalLabel(state);
   updateSend();
