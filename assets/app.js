@@ -699,7 +699,7 @@ function notaEnvio(f){
   if(PROV_LOCAL.includes(f.prov)) return 'Pagas al recibir. Coordinamos tu dirección por WhatsApp y te confirmamos el costo del delivery, según la distancia, antes de llevarte el pedido.';
   if(f.prov === 'Darién') return 'Te decimos por WhatsApp el costo exacto del envío a Darién antes de que pagues.' + paga;
   const uno = f.prov === 'Bocas del Toro' ? '$8.50' : '$6.50';
-  return 'Envío a ' + f.prov + ', de sucursal a sucursal: Ferguson desde $5.00 (aprox.) o Uno Express desde ' + uno + '. Te confirmamos el monto según tu sucursal antes de que pagues.' + paga;
+  return 'Envío a ' + f.prov + ', de sucursal a sucursal: Ferguson desde $5.00 (aprox.) o Uno Express desde ' + uno + '. Llega al día siguiente de lunes a viernes; si pides el sábado, llega el lunes. Te confirmamos el monto según tu sucursal antes de que pagues.' + paga;
 }
 function updateSend(){
   reglasEntrega();
