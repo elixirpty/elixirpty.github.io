@@ -1,5 +1,5 @@
 window.ELIXIR_CATALOGO = {
-"actualizado": "2026-12-26T23:16:46Z",
+"actualizado": "2026-12-29T23:44:09Z",
 "whatsapp": "50762003794",
 "itbms": 0,
 "preciosProvisionales": false,
@@ -48,7 +48,7 @@ window.ELIXIR_CATALOGO = {
 {"id":"PF-028","sku":"ELX-LAT-028","marca":"Lattafa","modelo":"Asad Zanzibar","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-028-9d8857f0.webp"},
 {"id":"PF-058","sku":"ELX-LAT-058","marca":"Lattafa","modelo":"Eclaire","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-058-9bf30608.webp"},
 {"id":"PF-034","sku":"ELX-LAT-034","marca":"Lattafa","modelo":"Khamrah","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-034-93eaa34e.webp"},
-{"id":"PF-036","sku":"ELX-LAT-036","marca":"Lattafa","modelo":"Khamrah Dukhan","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-036-5697ba00.webp"},
+{"id":"PF-036","sku":"ELX-LAT-036","marca":"Lattafa","modelo":"Khamrah Dukhan","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"inm":1,"foto":"fotos/PF-036-5697ba00.webp"},
 {"id":"PF-035","sku":"ELX-LAT-035","marca":"Lattafa","modelo":"Khamrah Qahwa","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":4,"10":7},"foto":"fotos/PF-035-60242318.webp"},
 {"id":"PF-006","sku":"ELX-LAT-001","marca":"Lattafa","modelo":"Khamrah Waha","conc":"Eau de Parfum","genero":"Hombre","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"inm":1},
 {"id":"PF-057","sku":"ELX-LAT-057","marca":"Lattafa","modelo":"Musamam","conc":"Eau de Parfum","genero":"Mujer","tipo":"\u00c1rabe","ml":100,"precios":{"5":5,"10":9},"foto":"fotos/PF-057-2064f9b3.webp"},
