@@ -1180,7 +1180,7 @@ function reintentarDatos() { S.fail = ''; S.slow = false; S.loaded = {}; if (DB 
 const TABS = [['inicio', 'Inicio'], ['pedidos', 'Pedidos'], ['inventario', 'Inventario'], ['ventas', 'Ventas'], ['compras', 'Compras'], ['catalogo', 'Catálogo'], ['mas', 'Más']];
 const MAS = ['mas', 'clientes', 'reportes', 'espera', 'cierre', 'seguimiento', 'cobros', 'entregas', 'capital', 'inversion', 'miparte', 'lista', 'fechas', 'combos', 'competencia', 'canales', 'cupones'];   // pantallas que cuelgan de “Más”
 const DE_COMPRAS = ['proveedores', 'insumos'];   // pantallas que cuelgan de “Compras”
-const FINANZAS = [['inversion', 'Rentabilidad'], ['miparte', 'Mío y negocio'], ['reportes', 'Reportes'], ['cierre', 'Cierre y meta'], ['capital', 'Rotación']];   // una sola pantalla con 5 pestañas
+const FINANZAS = [['inversion', 'Rentabilidad'], ['miparte', 'Mi inversión'], ['reportes', 'Reportes'], ['cierre', 'Cierre y meta'], ['capital', 'Rotación']];   // una sola pantalla con 5 pestañas
 const tabMadre = k => DE_COMPRAS.includes(k) ? 'compras' : MAS.includes(k) ? 'mas' : k;
 function vistaHTML(k) {
   if (!FINANZAS.some(f => f[0] === k)) return VIEWS[k]();
@@ -1871,7 +1871,7 @@ VIEWS.mas = function () {
       t('scale', 'Competencia', S.competencia.length ? pl(S.competencia.length, ' precio anotado', ' precios anotados') : 'Compara tus precios con otras tiendas', 'goTab', 'competencia'),
       t('pie', 'Canales de venta', 'Dónde vendes más y cuánto ganas', 'goTab', 'canales')]) +
     '<h2 class="sec">Tu negocio</h2>' + grid([
-      t('coin', 'Finanzas', 'Rentabilidad, lo tuyo y lo del negocio, reportes y cierre', 'goTab', 'inversion'),
+      t('coin', 'Finanzas', 'Rentabilidad, recuperar tu inversión, reportes y cierre', 'goTab', 'inversion'),
       t('clientes', 'Clientes', nc ? pl(nc, ' cliente', ' clientes') + ' y cumpleaños' : 'Tus clientes y cumpleaños', 'goTab', 'clientes')]) +
     '<h2 class="sec">Sistema</h2>' + grid([
       t('gear', 'Ajustes', 'Costos, márgenes, redes y apariencia', 'openSettings'),
@@ -3899,7 +3899,7 @@ function inversionTexto(d) {
   const g = 'Lo que vendes deja ganancia: ' + money(d.util) + ', o ' + money(d.ren) + ' por cada $1.00 que te costó. ';
   return g + (d.cob >= d.inv ? 'Ya recuperaste lo invertido y te quedan ' + money(d.cob - d.inv) + ' a favor.' : 'Todavía no recuperas todo lo invertido: faltan ' + money(d.inv - d.cob) + ' por cobrar o vender.');
 }
-const invMedidor = d => '<div class="rowhead"><span>Inversión recuperada</span><b class="mono">' + Math.round(d.rec * 100) + ' %</b></div><div class="meter' + (d.rec >= 1 ? '' : ' low') + '"><i style="width:' + Math.min(100, d.rec * 100) + '%"></i></div>';
+const invMedidor = d => '<div class="rowhead"><span>Cobrado frente a lo invertido</span><b class="mono">' + Math.round(d.rec * 100) + ' %</b></div><div class="meter' + (d.rec >= 1 ? '' : ' low') + '"><i style="width:' + Math.min(100, d.rec * 100) + '%"></i></div>';
 function inversionCard() {
   const d = inversionDatos(), ap = d.prov ? '≈ ' : '', c = (l, v, col) => '<div><small style="color:var(--muted);display:block">' + l + '</small><b style="font-size:18px;' + (col ? 'color:' + col : '') + '">' + v + '</b></div>';
   return '<h2 class="sec">Inversión y rentabilidad</h2><button class="card stack" type="button" data-act="goTab" data-k="inversion" style="width:100%;text-align:left"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">' + c('Invertido', ap + money(d.inv)) + c('Vendido', money(d.vend)) + c('Utilidad', ap + money(d.util), d.util < 0 ? 'var(--bad)' : 'var(--ok)') + '</div>' + invMedidor(d) + '<small style="color:var(--muted)">Desde que empezaste' + (d.prov ? ' · estimado: faltan compras por registrar' : '') + '. Toca para ver el detalle.</small></button>';
@@ -3915,53 +3915,61 @@ VIEWS.inversion = function () {
     '<h2 class="sec">Qué han dejado tus ventas</h2><div class="card"><div class="totbox">' + fl('Vendido (sin envíos)', money(d.vend)) + fl('Costo de lo vendido', ap + '-' + money(d.costo)) + fl('Ganancia de las ventas', ap + money(d.bruta)) + fl('Gastos', '-' + money(d.gast)) + fl('Utilidad', ap + money(d.util), true) + '</div></div>' +
     (d.falta.length ? '<h2 class="sec">Compras por registrar</h2><div class="card flat">' + d.falta.map(x => '<div class="row" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nombreP(x.p)) + '</div><div class="s">' + (x.c > 0 ? 'Estimado: ' + x.n + (x.n === 1 ? ' frasco' : ' frascos') + ' × ' + money(x.c) : '<span style="color:var(--bad)">Sin costo anotado</span>') + '</div></span><button class="btn line small" type="button" data-act="newCompra" data-id="' + esc(x.p.id) + '">Registrar</button></div>').join('') + '</div><small style="color:var(--muted);display:block;margin-top:6px">Pon la cantidad real de frascos que compraste, también los que ya vendiste, para que el inventario cuadre.</small>' : '');
 };
-/* ---- Lo tuyo y lo del negocio ----
+/* ---- Recuperar mi inversión ----
    Solo cuenta dinero ya cobrado. De cada venta sale primero el costo del producto (vuelve al negocio para reponer) y los gastos; lo que queda es ganancia.
-   De esa ganancia, C().parteMia (%) es de Yoshel y el resto se queda en el negocio. Las regalías cobradas son suyas; el delivery va aparte. */
+   De esa ganancia, C().parteMia (%) es para devolverle a Yoshel lo que puso (C().metaInv) y el resto queda para inventario. No es sueldo: al llegar a la meta deja de apartarse.
+   Lo recuperado es lo que ella anota que sacó (C().retiros). Las regalías cobradas y el delivery van aparte. */
 const PARTES = [10, 20, 30, 40, 50, 60, 70];
 const parteMia = () => { const v = C().parteMia; return v === undefined || v === null || !(num(v) >= 0 && num(v) <= 100) ? 30 : num(v); };
+const metaInv = () => num(C().metaInv) > 0 ? num(C().metaInv) : 1000;
 const retirosL = () => (Array.isArray(C().retiros) ? C().retiros : []).slice().sort((a, b) => String(b.f).localeCompare(String(a.f)) || String(b.id).localeCompare(String(a.id)));
 function miParteDatos() {
-  const os = S.pedidos.filter(esVenta), v = os.filter(o => !esRegalia(o));
+  const os = S.pedidos.filter(esVenta), v = os.filter(o => !esRegalia(o)), meta = metaInv();
   let cob = 0, repo = 0;
   v.forEach(o => { const ab = Math.min(num(o.ventaNeta), abonadoVenta(o)), co = calcOrder(o).costo; cob += ab; repo += payInfo(o).ok ? co : Math.min(co, ab); });   // si falta pagar, lo abonado cubre primero el costo
   const gast = sum(S.gastos, g => g.monto), gan = r2(cob - repo - gast), pc = parteMia();
-  const mia = r2(Math.max(0, gan) * pc / 100), neg = r2(cob - gast - mia), reg = r2(sum(os.filter(esRegalia), o => Math.min(num(o.subtotal), num(o.pagado))));
+  const mia = r2(Math.min(meta, Math.max(0, gan) * pc / 100)), reg = r2(sum(os.filter(esRegalia), o => Math.min(num(o.subtotal), num(o.pagado))));
   const dlv = r2(sum(os, o => Math.max(0, Math.min(deliveryDe(o), num(o.pagado) - (num(o.total) - deliveryDe(o)))))), ret = r2(sum(retirosL(), x => x.m));
-  return { cob:r2(cob), repo:r2(repo), gast:r2(gast), gan, pc, mia, neg, crece:r2(gan - mia), reg, dlv, ret, mio:r2(mia + reg), disp:r2(mia + reg - ret), debe:r2(sum(v, o => num(o.ventaNeta) - Math.min(num(o.ventaNeta), abonadoVenta(o)))) };
+  return { meta, cob:r2(cob), repo:r2(repo), gast:r2(gast), gan, pc, mia, crece:r2(gan - mia), reg, dlv, ret, disp:r2(mia - ret), falta:r2(Math.max(0, meta - ret)), av:Math.min(1, ret / meta), debe:r2(sum(v, o => num(o.ventaNeta) - Math.min(num(o.ventaNeta), abonadoVenta(o)))) };
 }
-const dosPartes = d => '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><small style="color:var(--muted);display:block">Tuyo, por sacar</small><b style="font-size:22px;color:' + (d.disp < -0.004 ? 'var(--bad)' : 'var(--ok)') + '">' + money(d.disp) + '</b></div><div><small style="color:var(--muted);display:block">Del negocio</small><b style="font-size:22px">' + money(d.neg) + '</b></div></div>';
+const recuResumen = d => '<div class="rowhead"><span>Recuperado de ' + money(d.meta) + '</span><b class="mono">' + Math.floor(d.av * 100 + 1e-9) + ' %</b></div><div class="meter"><i style="width:' + d.av * 100 + '%"></i></div>' +
+  '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">' + [['Recuperado', d.ret, ''], ['Te falta', d.falta, ''], ['Ya puedes sacar', Math.max(0, d.disp), 'var(--ok)']].map(x => '<div><small style="color:var(--muted);display:block">' + x[0] + '</small><b style="font-size:18px' + (x[2] ? ';color:' + x[2] : '') + '">' + money(x[1]) + '</b></div>').join('') + '</div>';
 function miParteCard() {
   const d = miParteDatos();
-  return '<h2 class="sec">Lo tuyo y lo del negocio</h2><button class="card stack" type="button" data-act="goTab" data-k="miparte" style="width:100%;text-align:left">' + dosPartes(d) + '<small style="color:var(--muted)">De lo que ya cobraste, con ' + d.pc + ' % de la ganancia para ti. Toca para ver el detalle.</small></button>';
+  return '<h2 class="sec">Recuperar mi inversión</h2><button class="card stack" type="button" data-act="goTab" data-k="miparte" style="width:100%;text-align:left">' + recuResumen(d) + '<small style="color:var(--muted)">' + (d.falta <= 0.004 ? '¡Ya recuperaste lo que pusiste!' : 'Se aparta el ' + d.pc + ' % de tu ganancia; el resto va para inventario.') + ' Toca para ver el detalle.</small></button>';
 }
 VIEWS.miparte = function () {
   const d = miParteDatos(), l = retirosL(), fl = (t, v, big) => '<div' + (big ? ' class="big"' : '') + '><span>' + t + '</span><b style="white-space:nowrap">' + v + '</b></div>';
-  return '<div class="pagehead"><div><h1>Lo tuyo y lo del negocio</h1><p>De todo lo que ya cobraste, desde que empezaste</p></div></div>' +
-    '<div class="card stack" id="mp-res" style="margin-top:12px">' + dosPartes(d) + (d.disp < -0.004 ? '<div class="note bad">Has sacado ' + money(-d.disp) + ' más de lo que te toca: ese dinero es del negocio.</div>' : '') + '<button class="btn" type="button" data-act="openRetiro" style="align-self:flex-start">' + ic('plus') + 'Anotar lo que saqué</button></div>' +
-    '<h2 class="sec">¿Qué parte de la ganancia es tuya?</h2><div class="seg" role="group" aria-label="Tu parte de la ganancia" style="flex-wrap:wrap">' + (PARTES.includes(d.pc) ? PARTES : PARTES.concat(d.pc).sort((a, b) => a - b)).map(x => '<button type="button" data-act="setParte" data-k="' + x + '" aria-pressed="' + (x === d.pc) + '">' + x + ' %</button>').join('') + '</div><small style="color:var(--muted)">El resto de la ganancia se queda en el negocio para comprar más perfumes. Si lo cambias, se recalcula todo desde el inicio.</small>' +
-    '<h2 class="sec">Cómo se reparte</h2><div class="card stack"><div class="totbox">' + fl('Cobrado por productos', money(d.cob)) + fl('Reponer lo vendido (negocio)', '-' + money(d.repo)) + (d.gast > 0 ? fl('Gastos ya pagados', '-' + money(d.gast)) : '') + fl('Ganancia cobrada', money(d.gan), true) + fl('Para ti (' + d.pc + ' %)', money(d.mia)) + fl('Para que crezca el negocio (' + r2(100 - d.pc) + ' %)', money(d.crece)) + '</div>' +
-    '<div class="totbox">' + fl('Tu parte de la ganancia', money(d.mia)) + (d.reg > 0 ? fl('Regalías cobradas (tuyas)', money(d.reg)) : '') + (d.ret > 0 ? fl('Ya sacaste', '-' + money(d.ret)) : '') + fl('Tuyo, por sacar', money(d.disp), true) + '</div></div>' +
-    (d.dlv > 0 ? '<div class="note" style="margin-top:12px">Delivery cobrado aparte: <b>' + money(d.dlv) + '</b>. No está en ninguna de las dos partes: es para pagar el transporte.</div>' : '') +
+  return '<div class="pagehead"><div><h1>Recuperar mi inversión</h1><p>Lo que pusiste de tu bolsillo y cuánto has recuperado</p></div><button class="btn ghost small" type="button" data-act="openMetaInv">' + ic('edit') + 'Cambiar meta</button></div>' +
+    '<div class="card stack" id="mp-res" style="margin-top:12px">' + recuResumen(d) + (d.falta <= 0.004 ? '<div class="note ok"><b>¡Ya recuperaste lo que pusiste!</b> Desde aquí toda la ganancia queda en el negocio, hasta que decidas ponerte un sueldo.</div>' : d.disp < -0.004 ? '<div class="note bad">Has sacado ' + money(-d.disp) + ' más de lo apartado: ese dinero era para inventario.</div>' : '') + '<button class="btn" type="button" data-act="openRetiro" style="align-self:flex-start">' + ic('plus') + 'Anotar lo que recuperé</button></div>' +
+    '<h2 class="sec">¿Qué parte de la ganancia apartas?</h2><div class="seg" role="group" aria-label="Parte de la ganancia para recuperar la inversión" style="flex-wrap:wrap">' + (PARTES.includes(d.pc) ? PARTES : PARTES.concat(d.pc).sort((a, b) => a - b)).map(x => '<button type="button" data-act="setParte" data-k="' + x + '" aria-pressed="' + (x === d.pc) + '">' + x + ' %</button>').join('') + '</div><small style="color:var(--muted)">El resto de la ganancia se queda para comprar más inventario. No es un sueldo: es devolverte lo que pusiste.</small>' +
+    '<h2 class="sec">Cómo se reparte lo cobrado</h2><div class="card"><div class="totbox">' + fl('Cobrado por productos', money(d.cob)) + fl('Reponer lo vendido', '-' + money(d.repo)) + (d.gast > 0 ? fl('Gastos ya pagados', '-' + money(d.gast)) : '') + fl('Ganancia cobrada', money(d.gan), true) + fl('Para más inventario', money(d.crece)) + fl('Para recuperar tu inversión', money(d.mia)) + (d.ret > 0 ? fl('Ya recuperaste', '-' + money(d.ret)) : '') + fl('Ya puedes sacar', money(Math.max(0, d.disp)), true) + '</div></div>' +
+    (d.reg > 0 || d.dlv > 0 ? '<div class="note" style="margin-top:12px">Aparte, sin sumar aquí: ' + [d.reg > 0 ? '<b>' + money(d.reg) + '</b> de regalías, que son tuyos' : '', d.dlv > 0 ? '<b>' + money(d.dlv) + '</b> de delivery, para el transporte' : ''].filter(Boolean).join(' y ') + '.</div>' : '') +
     (d.debe > 0.004 ? '<div class="note" style="margin-top:12px">Te deben <b>' + money(d.debe) + '</b> de productos. Se reparte cuando te lo paguen.</div>' : '') +
-    '<div class="note" style="margin-top:12px">Es el reparto de lo cobrado, no lo que tienes en caja. Si ya usaste ese dinero para comprar perfumes, saca tu parte cuando tengas efectivo.</div>' +
-    '<h2 class="sec">Lo que has sacado</h2>' + (l.length ? '<div class="card flat">' + l.map(x => '<button class="row" type="button" data-act="openRetiro" data-id="' + esc(x.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(x.n || 'Para mí') + '</div><div class="s">' + fmtD(x.f) + '</div></span><span class="amt">' + money(x.m) + '</span></button>').join('') + '</div>' : '<div class="card empty"><b>Aún no has anotado nada</b>Cuando tomes dinero para ti, anótalo aquí. No cuenta como gasto del negocio.</div>');
+    '<div class="note" style="margin-top:12px">“Ya puedes sacar” no es lo que tienes en la cuenta. Si ese dinero ya se usó para comprar perfumes, espera a tener efectivo.</div>' +
+    '<h2 class="sec">Lo que has recuperado</h2>' + (l.length ? '<div class="card flat">' + l.map(x => '<button class="row" type="button" data-act="openRetiro" data-id="' + esc(x.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(x.n || 'Recuperado') + '</div><div class="s">' + fmtD(x.f) + '</div></span><span class="amt">' + money(x.m) + '</span></button>').join('') + '</div>' : '<div class="card empty"><b>Aún no has anotado nada</b>Cuando pases dinero de la cuenta de ELIXIR a la tuya, anótalo aquí. No cuenta como gasto del negocio.</div>');
 };
+function openMetaInv() {
+  FORM = { kind:'metainv' };
+  openSheet('¿Cuánto pusiste tú?', `<div class="form">${errBox()}<label class="fld"><span>Dinero que pusiste de tu bolsillo ($)</span><input id="mi-m" type="number" min="0" step="0.01" inputmode="decimal" value="${metaInv()}"><small style="color:var(--muted)">No cuentes los perfumes que compraste con dinero de las ventas. Si pones más dinero tuyo, súmalo aquí.</small></label></div>`,
+    `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveMetaInv">Guardar</button>`);
+}
 function openRetiro(id) {
   const x = id ? retirosL().find(y => y.id === id) : null; FORM = { kind:'retiro', id:x ? x.id : '' };
-  openSheet(x ? 'Dinero que saqué' : 'Anotar lo que saqué', `<div class="form">${errBox()}
-    <div class="note">Tienes ${money(miParteDatos().disp + (x ? num(x.m) : 0))} por sacar.</div>
+  openSheet(x ? 'Dinero que recuperé' : 'Anotar lo que recuperé', `<div class="form">${errBox()}
+    <div class="note">Ya puedes sacar ${money(Math.max(0, miParteDatos().disp + (x ? num(x.m) : 0)))}.</div>
     <div class="g2"><label class="fld"><span>Fecha</span><input id="rt-f" type="date" value="${esc(x ? x.f : todayISO())}"></label><label class="fld"><span>Monto ($)</span><input id="rt-m" type="number" min="0" step="0.01" inputmode="decimal" value="${x ? num(x.m) : ''}" placeholder="0.00"></label></div>
     <label class="fld"><span>Nota (opcional)</span><input id="rt-n" value="${esc(x ? x.n || '' : '')}" autocomplete="off"></label>
     ${x ? `<button class="btn danger small" type="button" data-act="delRetiro" style="align-self:flex-start">${ic('trash')}Eliminar</button>` : ''}</div>`,
     `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveRetiro">Guardar</button>`);
 }
 Object.assign(ACT_NEG, {
-  openRetiro: el => openRetiro(el.dataset.id),
-  setParte: async el => { if (await saveCfg({ parteMia:num(el.dataset.k) })) toast('Tu parte: ' + el.dataset.k + ' % de la ganancia'); },
+  openRetiro: el => openRetiro(el.dataset.id), openMetaInv,
+  saveMetaInv: async () => { const m = r2(num(val('mi-m'))); if (m <= 0) return showErr('Pon cuánto pusiste.', 'mi-m'); if (await saveCfg({ metaInv:m })) { closeSheet(); toast('Meta guardada'); } },
+  setParte: async el => { if (await saveCfg({ parteMia:num(el.dataset.k) })) toast(el.dataset.k + ' % de la ganancia para recuperar tu inversión'); },
   saveRetiro: async () => {
     const m = r2(num(val('rt-m'))), f = val('rt-f');
-    if (m <= 0) return showErr('Pon cuánto sacaste.', 'rt-m');
+    if (m <= 0) return showErr('Pon cuánto recuperaste.', 'rt-m');
     if (!isISO(f)) return showErr('Pon la fecha.', 'rt-f');
     const id = FORM.id || 'RT-' + Date.now(), l = retirosL().filter(x => x.id !== id).concat([{ id, f, m, n:val('rt-n').trim() }]);
     if (await saveCfg({ retiros:l })) { closeSheet(); toast('Anotado'); }
