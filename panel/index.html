@@ -796,6 +796,8 @@ const C = () => {
 };
 /* Venta de regalía: dinero recibido por un perfume regalado, sin indicar cuál. No toca inventario ni insumos y su costo es $0; qué era va en las observaciones. */
 const REG = { id:'REG', marca:'', modelo:'Regalía (ver observaciones)', tipo:'', genero:'', ml:0, estado:'INACTIVO', precios:{} };
+// Una regalía nunca es venta: su venta y su ganancia son $0. Lo que se cobre por ella queda solo como control en su pedido (o.subtotal).
+const regEnCero = o => esRegalia(o) ? Object.assign(o, { ventaNeta:0, ganancia:0 }) : o;
 const esRegalia = o => ((o && o.items) || []).some(i => i.perfumeId === 'REG');
 /* Índice de perfumes (por id, concentraciones por nombre y nombre visible): con cientos de perfumes evita recorrer toda la lista cada vez. Se rehace al cambiar cualquier perfume. */
 let _ix = null;
@@ -973,6 +975,7 @@ function calcOrder(o) {
   (o.items || []).forEach(i => { const p = perfumeById(i.perfumeId); if (p) costo += num(i.qty) * unitCost(p, num(i.ml)); });
   (o.muestras || []).forEach(m => { const p = perfumeById(m.perfumeId); if (p) costo += num(m.qty) * unitCost(p, mlMu(m)); });
   if (llevaDecants(o)) costo += costoPorPedido(o);
+  if (esRegalia(o)) return { subtotal:r2(subtotal), ventaNeta:0, itbms:0, total:r2(subtotal + envio), costo:0, ganancia:0 };
   return { subtotal:r2(subtotal), ventaNeta:r2(ventaNeta), itbms:r2(itbms), total:r2(total), costo:r2(costo), ganancia:r2(ventaNeta - costo) };
 }
 // Ganancia separada en frasco en caja sellada (ml 100) y decants (los demás tamaños). Reparte lo guardado en cada pedido, así la suma siempre da la ganancia total.
@@ -1014,7 +1017,7 @@ function tipoPanelHTML(g, mes) {
 function tipoKpisHTML(t, titulo) {
   const k = (ico, lbl, x, nom) => '<div class="kpi"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b style="color:' + (x.gan < -0.004 ? 'var(--bad)' : 'inherit') + '">' + money(x.gan) + '</b><i>' +
     (x.und ? x.und + ' ' + nom + (x.und === 1 ? '' : 's') + ' · ventas ' + money(x.ven) + (x.ven > 0 ? ' · margen ' + pct(x.gan / x.ven) : '') : 'Sin ventas aún') + '</i></div>';
-  return '<h2 class="sec">' + esc(titulo) + '</h2><div class="kpis tipo">' + k('box', 'Frasco sellado', t.fr, 'frasco') + k('vial', 'Decants', t.dec, 'decant') + (t.reg && t.reg.und ? k('plus', 'Regalías', t.reg, 'venta') : '') + '</div>';
+  return '<h2 class="sec">' + esc(titulo) + '</h2><div class="kpis tipo">' + k('box', 'Frasco sellado', t.fr, 'frasco') + k('vial', 'Decants', t.dec, 'decant') + (t.reg && t.reg.und ? k('plus', 'Regalías', t.reg, 'regalía') : '') + '</div>';
 }
 function waPhone(t) { const d = String(t || '').replace(/\D/g, ''); return d.length === 8 ? '507' + d : d; }
 function waLink(tel, text) { return 'https://wa.me/' + waPhone(tel) + '?text=' + encodeURIComponent(text); }
@@ -1157,7 +1160,7 @@ function subscribe() {
     go();
   };
   COLS.forEach(c => listen(c, (ok, err) => DB.collection(c).onSnapshot(snap => {
-    S[c] = snap.docs.map(d => Object.assign({}, d.data(), { id:d.id }));
+    S[c] = snap.docs.map(d => Object.assign({}, d.data(), { id:d.id })); if (c === 'pedidos') S[c].forEach(regEnCero);
     S.loaded[c] = true; ok(); scheduleRender();
   }, err)));
   listen('config/acceso', (ok, err) => DB.doc('config/acceso').onSnapshot(s => {
@@ -1251,10 +1254,11 @@ const esVenta = o => o.estado !== 'Cancelado' && (o.estado === 'Entregado' || nu
 function payInfo(o) { const total = num(o.total), ab = num(o.pagado); return { total, ab, saldo:r2(Math.max(0, total - ab)), ok:total - ab <= 0.004 }; }
 /* El delivery que paga el cliente (o.envio) no es venta: se cobra junto con el pedido, pero se cuenta aparte. Lo abonado cubre primero los productos y al final el delivery. */
 const deliveryDe = o => r2(num(o.envio));
-const sinDelivery = o => r2(Math.max(0, num(o.total) - deliveryDe(o)));
-const abonadoVenta = o => deliveryDe(o) > 0 ? r2(Math.min(num(o.pagado), sinDelivery(o))) : num(o.pagado);
+const sinDelivery = o => esRegalia(o) ? 0 : r2(Math.max(0, num(o.total) - deliveryDe(o)));
+const abonadoVenta = o => esRegalia(o) ? 0 : deliveryDe(o) > 0 ? r2(Math.min(num(o.pagado), sinDelivery(o))) : num(o.pagado);
 // Total, abonado y saldo de un pedido, uno debajo del otro (listas de pedidos y ficha del cliente)
 function payLines(o) {
+  if (esRegalia(o)) { const x = payInfo(o); return '<span class="pl tot"><i>Venta</i><b>' + money(0) + '</b></span>' + (x.ab > 0 ? '<span class="pl"><i>Cobrado aparte</i><b>' + money(x.ab) + '</b></span>' : '') + (o.estado !== 'Cancelado' && !x.ok ? '<span class="pl due"><i>Saldo</i><b>' + money(x.saldo) + '</b></span>' : ''); }
   const p = payInfo(o), t = '<span class="pl tot"><i>Total</i><b>' + money(p.total) + '</b></span>' + (deliveryDe(o) > 0 ? '<span class="pl"><i>Incluye delivery</i><b>' + money(deliveryDe(o)) + '</b></span>' : '');
   if (o.estado === 'Cancelado') return t;
   return t + '<span class="pl"><i>Abonado</i><b>' + money(p.ab) + '</b></span>' + (p.ok ? '<span class="pl fin"><i>Saldo</i><b>Pagado</b></span>' : '<span class="pl due"><i>Saldo</i><b>' + money(p.saldo) + '</b></span>');
@@ -1360,7 +1364,7 @@ VIEWS.inicio = function () {
   const kp = (ico, lbl, val, sub, cls) => '<div class="kpi' + (cls ? ' ' + cls : '') + '"><small><span class="kic">' + ic(ico) + '</span>' + lbl + '</small><b>' + val + '</b><i>' + sub + '</i>' + (cls === 'big' ? spark(dias) : '') + '</div>';
   return '<section class="hero"><h1>Panel de <em>ELIXIR</em></h1><p>' + esc(fecha) + '</p></section>' +
     '<div class="kpis home">' +
-    kp('trend', 'Ventas del mes', money(ventas), pm.length + (pm.length === 1 ? ' pedido' : ' pedidos') + ' · últimos 14 días', 'big') +
+    kp('trend', 'Ventas del mes', money(ventas), nPed(sinReg(pm).length) + ' · últimos 14 días', 'big') +
     kp('coin', 'Ganancia del mes', money(gan), ventas > 0 ? 'Margen ' + pct(gan / ventas) : 'Sin ventas aún') +
     kp('bell', 'Por atender', String(atender.length), 'nuevos o confirmados') +
     kp('wallet', 'Por cobrar', money(porCobrar), cobrar.length + (cobrar.length === 1 ? ' pedido' : ' pedidos')) +
@@ -1405,6 +1409,7 @@ function fechaTitulo(f) {
   const dia = DIAS[new Date(f + 'T12:00:00Z').getUTCDay()], base = dia.charAt(0).toUpperCase() + dia.slice(1) + ' ' + fmtD(f);
   return f === hoy ? 'Hoy · ' + base : (f === addDays(hoy, -1) ? 'Ayer · ' + base : base);
 }
+const sinReg = os => os.filter(o => !esRegalia(o));
 const nPed = n => n + (n === 1 ? ' pedido' : ' pedidos');
 function pedList() {
   const l = pedidosFiltrados();
@@ -1425,7 +1430,7 @@ function pedFiltrosHTML() {
 }
 VIEWS.pedidos = function () {
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Pedidos</h1>' +
-    '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" type="button" data-act="wsTraer">' + ic('cloud') + 'Traer del chatbot</button><button class="btn ghost small" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button><button class="btn small" type="button" data-act="newRegalia">' + ic('plus') + 'Venta de regalía</button><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></span></div>' +
+    '<span style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost small" type="button" data-act="wsTraer">' + ic('cloud') + 'Traer del chatbot</button><button class="btn ghost small" type="button" data-act="pasteOrder">' + ic('clip') + 'Pegar de WhatsApp</button><button class="btn small" type="button" data-act="newRegalia">' + ic('plus') + 'Regalía</button><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></span></div>' +
     wsEstadoHTML() + autoAvisoHTML() + pedFiltrosHTML() +
     '<input class="search" id="ped-q" type="search" placeholder="Buscar por cliente, código o perfume" value="' + esc(S.qPed) + '" aria-label="Buscar pedidos" style="margin:8px 0 6px">' +
     '<div id="ped-list">' + pedList() + '</div>';
@@ -1832,7 +1837,7 @@ VIEWS.reportes = function () {
   const hb = (lbl, v, max, extra) => '<div class="hbar"><span class="lbl">' + esc(lbl) + '</span><span class="trk"><i style="width:' + Math.max(2, v / max * 100) + '%"></i></span><b>' + money(v) + (extra || '') + '</b></div>';
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Reportes</h1><button class="btn small" type="button" data-act="newGasto">' + ic('plus') + 'Registrar gasto</button></div>' +
     '<div class="seg" style="margin-top:14px" role="group" aria-label="Período">' + PERIODOS.map(([k, l]) => '<button type="button" data-act="periodo" data-k="' + k + '" aria-pressed="' + (S.periodo === k) + '">' + l + '</button>').join('') + '</div>' +
-    '<div class="kpis"><div class="kpi"><small>Ventas netas</small><b>' + money(ventas) + '</b><i>' + os.length + (os.length === 1 ? ' pedido' : ' pedidos') + (os.length ? ' · ticket ' + money(ventas / os.length) : '') + '</i></div>' +
+    '<div class="kpis"><div class="kpi"><small>Ventas netas</small><b>' + money(ventas) + '</b><i>' + nPed(sinReg(os).length) + (sinReg(os).length ? ' · ticket ' + money(ventas / sinReg(os).length) : '') + '</i></div>' +
     '<div class="kpi"><small>Ganancia bruta</small><b>' + money(gan) + '</b><i>' + (ventas > 0 ? 'Margen ' + pct(gan / ventas) : '—') + '</i></div>' +
     '<div class="kpi"><small>Gastos</small><b>' + money(gast) + '</b><i>' + gs.length + ' registros</i></div>' +
     '<div class="kpi"><small>Utilidad neta</small><b style="color:' + (gan - gast < 0 ? 'var(--bad)' : 'inherit') + '">' + money(gan - gast) + '</b><i>ganancia menos gastos</i></div></div>' +
@@ -1936,7 +1941,7 @@ function openOrder(id) {
     ${aviso}
     ${o.origen === 'web' && o.estado === 'Nuevo' ? `<div class="note ok">Llegó desde la página. Antes de confirmar, revisa que el cliente te haya enviado el mensaje por WhatsApp${waPhone(o.tel) ? '.' : ' y añade su número al editar el pedido.'}</div>` : ''}
     <div class="card flat" style="background:var(--bg)">${lines}${mu}</div>
-    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Delivery</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div>${deliveryDe(o) > 0 ? `<div><span>Tu venta, sin delivery</span><b>${money(sinDelivery(o))}</b></div>` : ''}${o.estado !== 'Cancelado' ? `<div class="abo"><span>Abonado</span><b>${money(num(o.pagado))}</b></div><div class="sal ${saldo > 0.004 ? 'due' : 'fin'}"><span>${saldo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${saldo > 0.004 ? money(saldo) : 'Pagado'}</b></div>` : ''}<div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
+    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Delivery</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div>${esRegalia(o) ? `<div><span>Suma en tus ventas (regalía)</span><b>${money(0)}</b></div>` : deliveryDe(o) > 0 ? `<div><span>Tu venta, sin delivery</span><b>${money(sinDelivery(o))}</b></div>` : ''}${o.estado !== 'Cancelado' ? `<div class="abo"><span>Abonado</span><b>${money(num(o.pagado))}</b></div><div class="sal ${saldo > 0.004 ? 'due' : 'fin'}"><span>${saldo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${saldo > 0.004 ? money(saldo) : 'Pagado'}</b></div>` : ''}<div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
     <dl class="kv">${dl}</dl>
     <div class="stack">${acc}</div>
     <div class="note bad" id="cancel-box" hidden>¿Cancelar este pedido? El stock vuelve a quedar disponible.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger small" type="button" data-act="setEstado" data-id="${esc(o.id)}" data-v="Cancelado">Sí, cancelar</button><button class="btn ghost small" type="button" data-act="askCancel">No</button></div></div>
@@ -2103,19 +2108,19 @@ function openRegalia(id) {
   const o = id ? S.pedidos.find(x => x.id === id) : null; if (id && !o) return;
   const v = o || { fecha:todayISO(), nombre:'', apellido:'', tel:'', pago:'', total:'', notas:'' }, pagos = C().pagos;
   FORM = { kind:'regalia', id:o ? o.id : '' };
-  openSheet(o ? 'Venta de regalía · ' + (o.code || o.id) : 'Venta de regalía', `<div class="form">${errBox()}
-    <div class="note">Para anotar un pago por un perfume que te regalaron. Suma a tus ventas con costo $0 y no descuenta inventario ni insumos.</div>
-    <div class="g2"><label class="fld"><span>Fecha</span><input id="rg-fecha" type="date" value="${esc(v.fecha)}"></label><label class="fld"><span>Precio de la venta ($)</span><input id="rg-monto" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(o ? num(o.ventaNeta) : '')}"></label></div>
+  openSheet(o ? 'Regalía · ' + (o.code || o.id) : 'Regalía', `<div class="form">${errBox()}
+    <div class="note">Para anotar una regalía. En tus ventas y ganancias sale en $0.00, y no descuenta inventario ni insumos. Si te pagaron algo, anótalo aquí solo como control.</div>
+    <div class="g2"><label class="fld"><span>Fecha</span><input id="rg-fecha" type="date" value="${esc(v.fecha)}"></label><label class="fld"><span>Cobrado por la regalía ($, opcional)</span><input id="rg-monto" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(o ? num(o.subtotal) : '')}"></label></div>
     <label class="fld"><span>Delivery cobrado ($, opcional)</span><input id="rg-envio" type="number" min="0" step="0.01" inputmode="decimal" value="${o && num(o.envio) ? num(o.envio) : ''}" placeholder="0.00"><small style="color:var(--muted)">No lo incluyas en el precio: va aparte y no suma en tus ventas.</small></label>
     <div class="g2"><label class="fld"><span>Pagado hasta ahora ($)</span><input id="rg-pagado" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(o ? num(o.pagado) : '')}" placeholder="Vacío = todo pagado"></label><label class="fld"><span>Forma de pago</span><select id="rg-pago">${opt('', 'No indicar', !v.pago)}${(v.pago && !pagos.includes(v.pago) ? pagos.concat([v.pago]) : pagos).map(x => opt(x, x, x === v.pago)).join('')}</select></label></div>
     <div class="g2"><label class="fld"><span>Cliente (opcional)</span><input id="rg-nombre" value="${esc(v.nombre === SIN_NOM ? '' : (v.nombre + ' ' + (v.apellido || '')).trim())}" autocomplete="off"></label><label class="fld"><span>WhatsApp (opcional)</span><input id="rg-tel" type="tel" inputmode="tel" value="${esc(v.tel || '')}"></label></div>
     <label class="fld"><span>Observaciones: qué perfume fue</span><textarea id="rg-notas" rows="3" placeholder="Ej. Decant de 10 ml de un perfume que me regalaron. Si es imitación, anótalo.">${esc(v.notas || '')}</textarea></label></div>`,
-    `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveRegalia">Guardar venta</button>`);
+    `<button class="btn ghost" type="button" data-act="closeSheet">Cancelar</button><button class="btn" type="button" data-act="saveRegalia">Guardar regalía</button>`);
 }
 async function saveRegalia() {
   if (FORM.guardando) return;
   const m = r2(num(val('rg-monto'))), notas = val('rg-notas').trim(), viejo = FORM.id ? S.pedidos.find(x => x.id === FORM.id) : null;
-  if (m <= 0) return showErr('Pon el precio de la venta.', 'rg-monto');
+  if (m < 0) return showErr('El monto no puede ser negativo.', 'rg-monto');
   if (!isISO(val('rg-fecha'))) return showErr('Pon la fecha.', 'rg-fecha');
   if (!notas) return showErr('Escribe en las observaciones qué perfume fue.', 'rg-notas');
   const pg = val('rg-pagado').trim(), nom = val('rg-nombre').trim(), igual = viejo && nom === (viejo.nombre + ' ' + (viejo.apellido || '')).trim();
@@ -2125,7 +2130,7 @@ async function saveRegalia() {
   Object.assign(b, calcOrder(b)); b.pagado = pg === '' ? b.total : r2(num(pg));
   if (b.tel) { const cid = clienteIdDe(b); if (cid) b.clienteId = cid; }
   FORM.guardando = true; const F0 = FORM, ok = await saveDoc('pedidos', b); F0.guardando = false;
-  if (ok) { if (b.tel) await upsertCliente(b); closeSheet(); toast('Venta de regalía guardada · ' + b.code); }
+  if (ok) { if (b.tel) await upsertCliente(b); closeSheet(); toast('Regalía guardada · ' + b.code); }
 }
 async function saveOrder() {
   const d = FORM.d, o = buildOrder(d);
@@ -3583,7 +3588,7 @@ function resumenP(d0, d1) {
   const ventas = sum(os, o => o.ventaNeta), gan = sum(os, o => o.ganancia), gast = sum(gs, g => g.monto);
   const pp = {}; entregados(os).forEach(o => (o.items || []).forEach(i => { if (i.perfumeId === 'REG') return; const a = pp[i.perfumeId] || (pp[i.perfumeId] = { n:nombreP(perfumeById(i.perfumeId)), ing:0, u:0 }); a.ing += num(i.qty) * num(i.precio); a.u += num(i.qty); }));
   const cc = {}; os.forEach(o => { const k = o.canal || 'Sin canal'; cc[k] = (cc[k] || 0) + num(o.ventaNeta); });
-  return { n:os.length, ventas, gan, gast, util:gan - gast, tipo:gananciaTipos(os), ticket:os.length ? ventas / os.length : 0, porCobrar:sum(os, o => Math.max(0, num(o.total) - num(o.pagado))),
+  return { n:sinReg(os).length, ventas, gan, gast, util:gan - gast, tipo:gananciaTipos(os), ticket:sinReg(os).length ? ventas / sinReg(os).length : 0, porCobrar:sum(os, o => Math.max(0, num(o.total) - num(o.pagado))),
     top:Object.values(pp).sort((a, b) => b.ing - a.ing).slice(0, 3), canal:Object.entries(cc).sort((a, b) => b[1] - a[1])[0] || null, clientes:clientesFieles(d0, d1, 3) };
 }
 function delta(a, b) {
@@ -3903,7 +3908,7 @@ VIEWS.inversion = function () {
   const d = inversionDatos(), ap = d.prov ? '≈ ' : '', kp = (l, v, sub, col) => '<div class="kpi"><small>' + l + '</small><b' + (col ? ' style="color:' + col + '"' : '') + '>' + v + '</b><i>' + sub + '</i></div>';
   const fl = (l, v, big) => '<div' + (big ? ' class="big"' : '') + '><span>' + l + '</span><b style="white-space:nowrap">' + v + '</b></div>', col = d.util < 0 ? 'var(--bad)' : 'var(--ok)';
   return '<div class="pagehead"><div><h1>Inversión y rentabilidad</h1><p>Todo lo que has puesto en el negocio y lo que ha dejado, desde que empezaste</p></div></div>' +
-    '<div class="kpis">' + kp('Total invertido', ap + money(d.inv), 'perfumes, insumos y gastos') + kp('Total vendido', money(d.vend), d.os.length + (d.os.length === 1 ? ' pedido' : ' pedidos')) + kp('Utilidad', ap + money(d.util), 'ventas menos costos y gastos', col) + kp('Rentabilidad', ap + Math.round(d.ren * 100) + ' %', 'ganancia sobre lo que costó lo vendido', col) + '</div>' +
+    '<div class="kpis">' + kp('Total invertido', ap + money(d.inv), 'perfumes, insumos y gastos') + kp('Total vendido', money(d.vend), nPed(sinReg(d.os).length)) + kp('Utilidad', ap + money(d.util), 'ventas menos costos y gastos', col) + kp('Rentabilidad', ap + Math.round(d.ren * 100) + ' %', 'ganancia sobre lo que costó lo vendido', col) + '</div>' +
     '<div class="card stack" style="margin-top:12px"><b>¿Ha sido rentable?</b><span>' + esc(inversionTexto(d)) + '</span>' + invMedidor(d) + '<small style="color:var(--muted)">Lo que ya cobraste de tus ventas contra todo lo invertido.' + (d.vend - d.cob > 0.004 ? ' Te deben ' + money(d.vend - d.cob) + '.' : '') + '</small></div>' +
     (d.prov ? '<div class="note bad" style="margin-top:12px"><b>Resultado provisional.</b> Hay ' + d.falta.length + (d.falta.length === 1 ? ' perfume vendido o regalado' : ' perfumes vendidos o regalados') + ' sin su compra registrada.' + (d.est > 0 ? ' Mientras tanto estimo ' + money(d.est) + ' con el costo que tienen en Catálogo.' : '') + (d.sinCosto.length ? ' ' + d.sinCosto.length + (d.sinCosto.length === 1 ? ' no tiene costo' : ' no tienen costo') + ', así que la utilidad sale más alta de lo real.' : '') + ' Tampoco están aquí los perfumes que compraste y no has vendido, si no los registras.</div>' : '') +
     '<h2 class="sec">En qué has invertido</h2><div class="card stack"><div class="totbox">' + fl('Compras de perfumes registradas', money(d.perf)) + (d.est > 0 ? fl('Perfumes sin compra registrada (estimado)', '≈ ' + money(d.est)) : '') + (d.ini > 0 ? fl('Insumos iniciales (puestos por ti)', money(d.ini)) : '') + (d.insu - d.ini > 0.004 || !(d.ini > 0) ? fl('Insumos repuestos (frascos, cajas, stickers…)', money(d.insu - d.ini)) : '') + fl('Gastos (publicidad, envíos…)', money(d.gast)) + fl('Total invertido', ap + money(d.inv), true) + '</div>' + (d.stock > 0 ? '<small style="color:var(--muted)">De eso, ' + money(d.stock) + ' siguen en perfumes sin vender.</small>' : '') + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" type="button" data-act="newCompra">' + ic('plus') + 'Compra de perfume</button><button class="btn ghost small" type="button" data-act="goTab" data-k="insumos">Insumos</button><button class="btn ghost small" type="button" data-act="newGasto">' + ic('plus') + 'Gasto</button></div></div>' +
@@ -4278,7 +4283,7 @@ function canRango() {
 }
 function canStats(ini, fin) {
   const m = {};
-  S.pedidos.filter(o => esVenta(o) && o.fecha >= ini && o.fecha <= fin).forEach(o => {
+  sinReg(S.pedidos).filter(o => esVenta(o) && o.fecha >= ini && o.fecha <= fin).forEach(o => {
     const k = o.canal || 'Sin canal', r = m[k] || (m[k] = { canal:k, n:0, ventas:0, gan:0, clientes:new Set() });
     r.n++; r.ventas += num(o.ventaNeta); r.gan += num(o.ganancia); r.clientes.add(telKey(o.tel) || norm(o.nombre));
   });
