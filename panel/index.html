@@ -1249,9 +1249,13 @@ function chipPago(o) {
 /* Un pedido pasa a ser venta cuando se entrega o cuando el cliente abona. Antes es solo un pedido: aparta el perfume, pero no suma en ventas, ganancias ni cobros. */
 const esVenta = o => o.estado !== 'Cancelado' && (o.estado === 'Entregado' || num(o.pagado) > 0);
 function payInfo(o) { const total = num(o.total), ab = num(o.pagado); return { total, ab, saldo:r2(Math.max(0, total - ab)), ok:total - ab <= 0.004 }; }
+/* El delivery que paga el cliente (o.envio) no es venta: se cobra junto con el pedido, pero se cuenta aparte. Lo abonado cubre primero los productos y al final el delivery. */
+const deliveryDe = o => r2(num(o.envio));
+const sinDelivery = o => r2(Math.max(0, num(o.total) - deliveryDe(o)));
+const abonadoVenta = o => deliveryDe(o) > 0 ? r2(Math.min(num(o.pagado), sinDelivery(o))) : num(o.pagado);
 // Total, abonado y saldo de un pedido, uno debajo del otro (listas de pedidos y ficha del cliente)
 function payLines(o) {
-  const p = payInfo(o), t = '<span class="pl tot"><i>Total</i><b>' + money(p.total) + '</b></span>';
+  const p = payInfo(o), t = '<span class="pl tot"><i>Total</i><b>' + money(p.total) + '</b></span>' + (deliveryDe(o) > 0 ? '<span class="pl"><i>Incluye delivery</i><b>' + money(deliveryDe(o)) + '</b></span>' : '');
   if (o.estado === 'Cancelado') return t;
   return t + '<span class="pl"><i>Abonado</i><b>' + money(p.ab) + '</b></span>' + (p.ok ? '<span class="pl fin"><i>Saldo</i><b>Pagado</b></span>' : '<span class="pl due"><i>Saldo</i><b>' + money(p.saldo) + '</b></span>');
 }
@@ -1406,11 +1410,11 @@ function pedList() {
   const l = pedidosFiltrados();
   if (!l.length) return '<div class="card empty"><b>' + (S.qPed ? 'Sin resultados' : 'Aquí no hay pedidos') + '</b>' + (S.qPed ? 'Prueba con otro nombre o código.' : S.tPed && S.tPed !== 'todos' ? 'No hay pedidos de este tipo con ese estado y fecha. Prueba con “Todos”.' : (S.dPed && S.dPed !== 'todas' ? 'No hay pedidos en esas fechas. Prueba con “Todas”.' : 'Registra uno con “Nuevo pedido” o pega el mensaje de WhatsApp.')) + '</div>';
   const porDia = os => { const grupos = []; os.forEach(o => { const f = o.fecha || ''; let g = grupos[grupos.length - 1]; if (!g || g.f !== f) { g = { f, os:[] }; grupos.push(g); } g.os.push(o); }); return grupos; };
-  const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, o => num(o.total)), abon = sum(vivos, o => num(o.pagado)), deb = sum(vivos.filter(esVenta), o => payInfo(o).saldo);
+  const vivos = l.filter(o => o.estado !== 'Cancelado'), vend = sum(vivos, sinDelivery), abon = sum(vivos, abonadoVenta), dlv = sum(vivos, deliveryDe), deb = sum(vivos.filter(esVenta), o => payInfo(o).saldo);
   const asc = S.fPed === 'activos' || S.fPed === 'confirmados';
-  const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.total))) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), o => num(o.pagado))) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
+  const diasHTML = os => porDia(os).map(g => '<div class="rowhead" style="margin:14px 2px 6px;color:var(--muted)"><span style="font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase">' + esc(fechaTitulo(g.f)) + '</span><span style="font:500 12px var(--mono)">' + nPed(g.os.length) + (g.os.some(o => o.estado !== 'Cancelado') ? ' · ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), sinDelivery)) + ' · abonado ' + money(sum(g.os.filter(o => o.estado !== 'Cancelado'), abonadoVenta)) : '') + '</span></div><div class="card flat">' + g.os.map(o => orderRow(o)).join('') + '</div>').join('');
   return '<div class="rowhead" style="margin:2px 2px 8px"><b>' + nPed(l.length) + '</b></div>' +
-    '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">' + (asc ? 'Por fecha de llegada: primero el pedido más antiguo, que es el primero que hay que despachar.' : 'Por fecha: primero los pedidos más nuevos.') + '</div>' +
+    '<div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-top:0"><div class="kpi"><small>Total</small><b>' + money(vend) + '</b></div><div class="kpi"><small>Abonado</small><b style="color:var(--ok)">' + money(abon) + '</b></div><div class="kpi"><small>Por cobrar</small><b' + (deb > 0.004 ? ' style="color:var(--bad)"' : '') + '>' + money(deb) + '</b></div></div>' + (dlv > 0 ? '<div class="note" id="ped-delivery" style="margin-top:8px">Delivery aparte: <b>' + money(dlv) + '</b>. No suma en Total ni en Abonado. “Por cobrar” sí lo incluye, porque el cliente te lo debe.</div>' : '') + '<div style="color:var(--muted);font-size:12px;margin:14px 2px 4px">' + (asc ? 'Por fecha de llegada: primero el pedido más antiguo, que es el primero que hay que despachar.' : 'Por fecha: primero los pedidos más nuevos.') + '</div>' +
     (S.fPed === 'cobrar' ? quincenaCard(true) : '') + diasHTML(l);
 }
 function pedFiltrosHTML() {
@@ -1472,7 +1476,7 @@ VIEWS.ventas = function () {
   const l = frascosVendidos().map(x => ({ f:x.o.fecha || '', id:String(x.o.id), p:perfumeById(x.i.perfumeId), q:num(x.i.qty) || 1, v:num(x.i.precio) * (num(x.i.qty) || 1), o:x.o }))
     .concat(dec.filter(x => x.listo).map(x => ({ f:x.fecha, id:'', p:x.p, q:1, v:x.total, d:x }))).sort((a, b) => b.f.localeCompare(a.f) || b.id.localeCompare(a.id));
   const sell = l.filter(x => !x.d), nS = sum(sell, x => x.q), vS = sum(sell, x => x.v), D5 = decantsVendidos(), nD = sum(D5, x => x.q), vD = sum(D5, x => x.v);
-  const v = S.ventaVer === 'decants' ? 'decants' : 'frascos', n = sum(l, x => x.q), est = o => o.estado !== 'Entregado' ? '<span class="chip info">' + esc(o.estado) + '</span>' : '';
+  const v = ['decants', 'delivery'].includes(S.ventaVer) ? S.ventaVer : 'frascos', n = sum(l, x => x.q), est = o => o.estado !== 'Entregado' ? '<span class="chip info">' + esc(o.estado) + '</span>' : '';
   const seg = (k, t, c) => '<button type="button" data-act="ventaVer" data-k="' + k + '" aria-pressed="' + (v === k) + '">' + t + ' <span class="n">' + c + '</span></button>';
   const frascos = cabSec('Frascos vendidos', n ? plur(n, 'frasco', 'frascos') + ' · ' + money(sum(l, x => x.v)) : '') +
     (l.length ? '<div class="card flat" id="inv-frascos">' + l.map(x => x.d
@@ -1492,9 +1496,15 @@ VIEWS.ventas = function () {
       return x.l.length ? '<details class="comg"><summary class="row">' + cab + '</summary>' + x.l.map(y => '<button class="row" type="button" data-act="openOrder" data-id="' + esc(y.o.id) + '"><span></span><span><div class="s">' + fmtD(y.o.fecha) + ' · ' + (y.q > 1 ? y.q + ' × ' : '') + y.ml + ' ml · ' + esc(nomC(y.o) || 'Sin nombre') + '</div></span><span class="r"><span class="code">' + money(y.v) + '</span>' + est(y.o) + '</span></button>').join('') + '</details>' : '<div class="row">' + cab + '</div>';
     }).join('') + '</div><p style="color:var(--muted);font-size:12.5px;margin:8px 2px 0">Toca un perfume para ver a quién se lo vendiste. Al terminarse el frasco pasa solo a “Frascos”.</p>'
       : '<div class="card empty"><b>Aún no vendes decants</b>Cada decant de 5 o 10 ml que vendas sale aquí.</div>');
+  // delivery cobrado al cliente: solo control, nunca suma en ventas ni ganancias
+  const dl = S.pedidos.filter(o => esVenta(o) && deliveryDe(o) > 0).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || cmpLlegada(b, a)), vL = sum(dl, deliveryDe);
+  const delivery = cabSec('Delivery cobrado', dl.length ? plur(dl.length, 'pedido', 'pedidos') + ' · ' + money(vL) : '') +
+    '<p style="color:var(--muted);font-size:12.5px;margin:0 2px 8px">Es lo que le cobras al cliente por llevarle el pedido. No suma en tus ventas ni en tu ganancia.</p>' +
+    (dl.length ? '<div class="card flat" id="ven-delivery">' + dl.map(o => '<button class="row" type="button" data-act="openOrder" data-id="' + esc(o.id) + '" style="grid-template-columns:1fr auto"><span><div class="t">' + esc(nomC(o) || 'Sin nombre') + ' <span class="code">' + esc(o.code || o.id) + '</span></div><div class="s">' + fmtD(o.fecha) + (o.sector ? ' · ' + esc(sectorTxt(o)) : '') + ' · venta ' + money(sinDelivery(o)) + '</div></span><span class="r"><span class="amt">' + money(deliveryDe(o)) + '</span>' + (payInfo(o).ok ? '<span class="chip ok">Pagado</span>' : '<span class="chip">Por cobrar</span>') + '</span></button>').join('') + '</div>'
+      : '<div class="card empty"><b>Aún no hay delivery anotado</b>Escríbelo en el pedido, en “Delivery cobrado”, y saldrá aquí.</div>');
   return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h1 style="font:500 28px var(--display)">Ventas</h1><button class="btn small" type="button" data-act="newOrder">' + ic('plus') + 'Nuevo pedido</button></div>' +
-    '<div class="kpis" style="grid-template-columns:repeat(2,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + nS + '</b><i>' + money(vS) + ' vendidos</i></div><div class="kpi"><small>Decants</small><b>' + nD + '</b><i>' + money(vD) + ' vendidos</i></div></div>' +
-    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + '</div>' + (v === 'decants' ? decants : frascos) +
+    '<div class="kpis" style="grid-template-columns:repeat(3,1fr)"><div class="kpi"><small>Frascos sellados</small><b>' + nS + '</b><i>' + money(vS) + ' vendidos</i></div><div class="kpi"><small>Decants</small><b>' + nD + '</b><i>' + money(vD) + ' vendidos</i></div><div class="kpi" id="kpi-delivery"><small>Delivery</small><b>' + money(vL) + '</b><i>no suma en ventas</i></div></div>' +
+    '<div class="seg" style="margin-top:14px" role="group" aria-label="Ver ventas">' + seg('frascos', 'Frascos', n) + seg('decants', 'Decants', nD) + seg('delivery', 'Delivery', dl.length) + '</div>' + (v === 'decants' ? decants : v === 'delivery' ? delivery : frascos) +
     (pend ? '<p style="color:var(--muted);font-size:12.5px;margin:12px 2px 0">' + plur(pend, 'pedido sin entregar ni abonar no cuenta', 'pedidos sin entregar ni abonar no cuentan') + ' aquí todavía. Lo ves en Pedidos.</p>' : '');
 };
 /* ---------- Compras ---------- */
@@ -1926,7 +1936,7 @@ function openOrder(id) {
     ${aviso}
     ${o.origen === 'web' && o.estado === 'Nuevo' ? `<div class="note ok">Llegó desde la página. Antes de confirmar, revisa que el cliente te haya enviado el mensaje por WhatsApp${waPhone(o.tel) ? '.' : ' y añade su número al editar el pedido.'}</div>` : ''}
     <div class="card flat" style="background:var(--bg)">${lines}${mu}</div>
-    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Envío</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div>${o.estado !== 'Cancelado' ? `<div class="abo"><span>Abonado</span><b>${money(num(o.pagado))}</b></div><div class="sal ${saldo > 0.004 ? 'due' : 'fin'}"><span>${saldo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${saldo > 0.004 ? money(saldo) : 'Pagado'}</b></div>` : ''}<div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
+    <div class="totbox"><div><span>Subtotal</span><b>${money(num(o.subtotal))}</b></div>${num(o.descuento) ? `<div><span>Descuento${o.cupon ? ' (' + esc(o.cupon) + ')' : ''}</span><b>-${money(num(o.descuento))}</b></div>` : ''}${num(o.itbms) ? `<div><span>ITBMS</span><b>${money(num(o.itbms))}</b></div>` : ''}<div><span>Delivery</span><b>${num(o.envio) ? money(num(o.envio)) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(num(o.total))}</b></div>${deliveryDe(o) > 0 ? `<div><span>Tu venta, sin delivery</span><b>${money(sinDelivery(o))}</b></div>` : ''}${o.estado !== 'Cancelado' ? `<div class="abo"><span>Abonado</span><b>${money(num(o.pagado))}</b></div><div class="sal ${saldo > 0.004 ? 'due' : 'fin'}"><span>${saldo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${saldo > 0.004 ? money(saldo) : 'Pagado'}</b></div>` : ''}<div><span>Ganancia estimada</span><b>${money(num(o.ganancia))}</b></div></div>
     <dl class="kv">${dl}</dl>
     <div class="stack">${acc}</div>
     <div class="note bad" id="cancel-box" hidden>¿Cancelar este pedido? El stock vuelve a quedar disponible.<div style="display:flex;gap:8px;margin-top:8px"><button class="btn danger small" type="button" data-act="setEstado" data-id="${esc(o.id)}" data-v="Cancelado">Sí, cancelar</button><button class="btn ghost small" type="button" data-act="askCancel">No</button></div></div>
@@ -2012,7 +2022,8 @@ function orderFormHTML(d, edit) {
   <button class="btn line small" type="button" data-act="addLine" style="align-self:flex-start">${ic('plus')}Agregar perfume suelto</button>
   <h3>Promo Elixir Packs</h3><div id="of-mu" class="stack"></div>
   <h3>Totales</h3>
-  <div class="g2"><label class="fld"><span>Envío ($)</span><input id="of-envio" data-f="envio" type="number" step="0.01" inputmode="decimal" value="${num(d.envio) || ''}" placeholder="0.00"></label><label class="fld"><span>Descuento ($)</span><input id="of-desc" data-f="descuento" type="number" step="0.01" inputmode="decimal" value="${num(d.descuento) || ''}" placeholder="0.00"></label></div>
+  <div class="g2"><label class="fld"><span>Delivery cobrado ($)</span><input id="of-envio" data-f="envio" type="number" step="0.01" inputmode="decimal" value="${num(d.envio) || ''}" placeholder="0.00"></label><label class="fld"><span>Descuento ($)</span><input id="of-desc" data-f="descuento" type="number" step="0.01" inputmode="decimal" value="${num(d.descuento) || ''}" placeholder="0.00"></label></div>
+  <small style="color:var(--muted)">El delivery se le cobra al cliente, pero no suma en tus ventas ni en tu ganancia.</small>
   <div id="of-cupbox">${cuponBoxHTML(d)}</div>
   <label class="fld"><span>Abonado hasta ahora ($)</span><input id="of-pagado" data-f="pagado" type="number" step="0.01" inputmode="decimal" value="${num(d.pagado) || ''}" placeholder="0.00"></label>
   <label class="fld"><span>¿Cuándo se cobra lo que falta?</span><select id="of-cobro" data-f="cobro">${cobroOpts(d.cobro)}</select></label>
@@ -2067,7 +2078,7 @@ function renderMuestras() {
 }
 function updateTotals() {
   const d = FORM.d, o = buildOrder(d), cfg = C(), sdo = r2(num(o.total) - num(o.pagado));
-  $('#of-tot').innerHTML = `<div><span>Subtotal</span><b>${money(o.subtotal)}</b></div>${o.descuento ? `<div><span>Descuento</span><b>-${money(o.descuento)}</b></div>` : ''}${cfg.itbms > 0 ? `<div><span>ITBMS (${Math.round(cfg.itbms * 100)}%)</span><b>${money(o.itbms)}</b></div>` : ''}<div><span>Envío</span><b>${o.envio ? money(o.envio) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(o.total)}</b></div><div class="abo"><span>Abonado</span><b>${money(o.pagado)}</b></div><div class="sal ${sdo > 0.004 ? 'due' : 'fin'}"><span>${sdo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${sdo > 0.004 ? money(sdo) : 'Pagado'}</b></div><div><span>Ganancia estimada</span><b>${money(o.ganancia)}</b></div>`;
+  $('#of-tot').innerHTML = `<div><span>Subtotal</span><b>${money(o.subtotal)}</b></div>${o.descuento ? `<div><span>Descuento</span><b>-${money(o.descuento)}</b></div>` : ''}${cfg.itbms > 0 ? `<div><span>ITBMS (${Math.round(cfg.itbms * 100)}%)</span><b>${money(o.itbms)}</b></div>` : ''}<div><span>Delivery</span><b>${o.envio ? money(o.envio) : (o.entrega === 'Domicilio' ? 'por confirmar' : 'no aplica')}</b></div><div class="big"><span>Total</span><b>${money(o.total)}</b></div>${deliveryDe(o) > 0 ? `<div><span>Tu venta, sin delivery</span><b>${money(sinDelivery(o))}</b></div>` : ''}<div class="abo"><span>Abonado</span><b>${money(o.pagado)}</b></div><div class="sal ${sdo > 0.004 ? 'due' : 'fin'}"><span>${sdo > 0.004 ? 'Saldo por cobrar' : 'Saldo'}</span><b>${sdo > 0.004 ? money(sdo) : 'Pagado'}</b></div><div><span>Ganancia estimada</span><b>${money(o.ganancia)}</b></div>`;
   const ce = $('#of-code'); if (ce && !FORM.edit && !d._codeMan) { d.code = nextCodigo(tipoDraft(d)); ce.value = d.code; }
   const di = $('#of-desc'); if (di) { const ro = !!o.cupon; di.readOnly = ro; if (ro) di.value = o.descuento || ''; }
   // advertencias de stock
@@ -2095,6 +2106,7 @@ function openRegalia(id) {
   openSheet(o ? 'Venta de regalía · ' + (o.code || o.id) : 'Venta de regalía', `<div class="form">${errBox()}
     <div class="note">Para anotar un pago por un perfume que te regalaron. Suma a tus ventas con costo $0 y no descuenta inventario ni insumos.</div>
     <div class="g2"><label class="fld"><span>Fecha</span><input id="rg-fecha" type="date" value="${esc(v.fecha)}"></label><label class="fld"><span>Precio de la venta ($)</span><input id="rg-monto" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(o ? num(o.ventaNeta) : '')}"></label></div>
+    <label class="fld"><span>Delivery cobrado ($, opcional)</span><input id="rg-envio" type="number" min="0" step="0.01" inputmode="decimal" value="${o && num(o.envio) ? num(o.envio) : ''}" placeholder="0.00"><small style="color:var(--muted)">No lo incluyas en el precio: va aparte y no suma en tus ventas.</small></label>
     <div class="g2"><label class="fld"><span>Pagado hasta ahora ($)</span><input id="rg-pagado" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(o ? num(o.pagado) : '')}" placeholder="Vacío = todo pagado"></label><label class="fld"><span>Forma de pago</span><select id="rg-pago">${opt('', 'No indicar', !v.pago)}${(v.pago && !pagos.includes(v.pago) ? pagos.concat([v.pago]) : pagos).map(x => opt(x, x, x === v.pago)).join('')}</select></label></div>
     <div class="g2"><label class="fld"><span>Cliente (opcional)</span><input id="rg-nombre" value="${esc(v.nombre === SIN_NOM ? '' : (v.nombre + ' ' + (v.apellido || '')).trim())}" autocomplete="off"></label><label class="fld"><span>WhatsApp (opcional)</span><input id="rg-tel" type="tel" inputmode="tel" value="${esc(v.tel || '')}"></label></div>
     <label class="fld"><span>Observaciones: qué perfume fue</span><textarea id="rg-notas" rows="3" placeholder="Ej. Decant de 10 ml de un perfume que me regalaron. Si es imitación, anótalo.">${esc(v.notas || '')}</textarea></label></div>`,
@@ -2109,7 +2121,7 @@ async function saveRegalia() {
   const pg = val('rg-pagado').trim(), nom = val('rg-nombre').trim(), igual = viejo && nom === (viejo.nombre + ' ' + (viejo.apellido || '')).trim();
   const b = viejo ? Object.assign({}, viejo) : Object.assign(blankOrder(), { code:nextCodigo('REG'), estado:'Entregado', entrega:'Retiro', creado:Date.now() });
   delete b._man; if (!viejo) { b.id = b.code; b.recibido = b.creado; }
-  Object.assign(b, { fecha:val('rg-fecha'), nombre:igual ? viejo.nombre : (nom || SIN_NOM), apellido:igual ? (viejo.apellido || '') : '', tel:val('rg-tel').trim(), pago:val('rg-pago'), notas, items:[{ perfumeId:'REG', ml:0, qty:1, precio:m }], muestras:[], envio:0, descuento:0, cupon:'' });
+  Object.assign(b, { fecha:val('rg-fecha'), nombre:igual ? viejo.nombre : (nom || SIN_NOM), apellido:igual ? (viejo.apellido || '') : '', tel:val('rg-tel').trim(), pago:val('rg-pago'), notas, items:[{ perfumeId:'REG', ml:0, qty:1, precio:m }], muestras:[], envio:r2(Math.max(0, num(val('rg-envio')))), descuento:0, cupon:'' });
   Object.assign(b, calcOrder(b)); b.pagado = pg === '' ? b.total : r2(num(pg));
   if (b.tel) { const cid = clienteIdDe(b); if (cid) b.clienteId = cid; }
   FORM.guardando = true; const F0 = FORM, ok = await saveDoc('pedidos', b); F0.guardando = false;
@@ -2772,11 +2784,11 @@ const cumpleTxt = d => d === 0 ? 'hoy' : d === 1 ? 'mañana' : 'en ' + d + ' dí
 /* ---- estadísticas ---- */
 const pedidosDe = c => S.pedidos.filter(o => o.estado !== 'Cancelado' && (o.clienteId === c.id || clienteIdDe(o) === c.id));
 function statsCliente(c) {
-  const ps = pedidosDe(c), tot = ps.filter(esVenta).reduce((t, o) => t + num(o.total), 0), cnt = {};
+  const ps = pedidosDe(c), tot = ps.filter(esVenta).reduce((t, o) => t + sinDelivery(o), 0), cnt = {};
   const ult = ps.reduce((m, o) => String(o.fecha) > m ? String(o.fecha) : m, '');
   ps.forEach(o => (o.items || []).forEach(i => { cnt[i.perfumeId] = (cnt[i.perfumeId] || 0) + num(i.qty); }));
   const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pid]) => nombreP(perfumeById(pid)));
-  return { n:ps.length, total:r2(tot), abonado:r2(sum(ps, o => num(o.pagado))), saldo:r2(sum(ps.filter(esVenta), o => payInfo(o).saldo)), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
+  return { n:ps.length, total:r2(tot), abonado:r2(sum(ps, abonadoVenta)), saldo:r2(sum(ps.filter(esVenta), o => payInfo(o).saldo)), ult, ticket:ps.length ? r2(tot / ps.length) : 0, top, fiel:ps.length >= 3, ps };
 }
 
 /* ---- crear o completar la ficha al guardar un pedido ---- */
@@ -3872,7 +3884,7 @@ function inversionDatos() {
   const falta = Object.keys(ml).filter(id => !con[id] && perfumeById(id) && perfumeById(id).regalado !== true).map(id => { const p = perfumeById(id), n = Math.max(1, Math.ceil(ml[id] / (mlFrasco(p) || 100) - 1e-9)), c = num(p.costoRef); return { p, n, c, t:r2(n * c) }; }).sort((a, b) => a.c - b.c || b.t - a.t);
   const est = sum(falta, x => x.t), sinCosto = falta.filter(x => x.c <= 0);
   const vend = sum(os, o => num(o.ventaNeta)), costo = sum(os, o => calcOrder(o).costo), bruta = vend - costo, util = bruta - gast;
-  const cob = sum(os, o => num(o.total) > 0 ? num(o.ventaNeta) * Math.min(1, num(o.pagado) / num(o.total)) : 0);
+  const cob = sum(os, o => Math.min(num(o.ventaNeta), abonadoVenta(o)));
   const inv = perf + est + insu + gast;
   return { os, perf, insu, ini:insIniTotal(), gast, est, falta, sinCosto, vend, costo, bruta, util, cob, inv, rec:inv > 0 ? cob / inv : 0, ren:costo + gast > 0 ? util / (costo + gast) : 0, stock:sum(S.perfumes, p => D[p.id] && D[p.id].ent > 0 ? D[p.id].valor : 0), prov:falta.length > 0 };
 }
@@ -4580,7 +4592,7 @@ function openZonas() {
 }
 function renderZonas() {
   const Z = FORM.zonas;
-  openSheet('Zonas de entrega', `<div class="form">${errBox()}<p style="margin:0;color:var(--muted)">Solo para organizar tus entregas por sector en el panel. No se publican en la página ni llevan precio: el costo del envío varía según el delivery y la distancia, y lo pones a mano en cada pedido (campo «Envío»).</p>
+  openSheet('Zonas de entrega', `<div class="form">${errBox()}<p style="margin:0;color:var(--muted)">Solo para organizar tus entregas por sector en el panel. No se publican en la página ni llevan precio: el costo del envío varía según el delivery y la distancia, y lo pones a mano en cada pedido (campo «Delivery cobrado»).</p>
     ${Z.map((z, k) => `<div class="card stack"><label class="fld"><span>Nombre de la zona</span><input data-f="zn-nombre" data-k="${k}" value="${esc(z.nombre)}" autocomplete="off"></label>
       <label class="fld"><span>Sectores (separados por coma)</span><textarea data-f="zn-sec" data-k="${k}" rows="3">${esc(z.sectores)}</textarea></label>
       <button class="btn ghost small" type="button" data-act="rmZona" data-k="${k}" style="align-self:flex-start">${ic('trash')}Quitar zona</button></div>`).join('')}
